@@ -1,0 +1,4 @@
+# build output of the tests (the tool itself builds in a cache folder outside the repository)
+tests/**/bin/
+tests/**/obj/
+tests/**/TestResults/
