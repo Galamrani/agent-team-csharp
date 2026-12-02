@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The agent-team orchestrator. .team/bin/team builds and starts it; you never build it by hand. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- bin/team passes the major version of your installed SDK, so no extra runtime is needed.
+         8 is only the fallback when you open the project in an IDE. -->
+    <TeamDotnetMajor Condition="'$(TeamDotnetMajor)' == ''">8</TeamDotnetMajor>
+    <TargetFramework>net$(TeamDotnetMajor).0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <AssemblyName>team</AssemblyName>
+    <RootNamespace>AgentTeam</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+
+    <!-- Code quality: every compiler and analyzer warning fails the build. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AnalysisMode>Recommended</AnalysisMode>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>
