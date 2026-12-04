@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fake herdr for .team/test/selftest.sh. Implements just the CLI surface the
+# Fake herdr for tests/selftest/selftest.sh. Implements just the CLI surface the
 # orchestrator uses, and plays scripted agents that misbehave on purpose
 # (stop early, forget to commit, fail QA, conflict on merge, dirty the tree).
 set -u
@@ -14,7 +14,7 @@ status_json() { local k=agent_status; [ -z "${FAKE_NO_STATUS_FIELD:-}" ] || k=li
 times() { local f="$S/calls/$(echo "$1" | tr '/' '_')"; local n=$(( $(cat "$f" 2>/dev/null || echo 0) + 1 )); echo "$n" >"$f"; echo "$n"; }
 
 cmd="${1:-} ${2:-}"; shift 2 2>/dev/null
-short() { printf '%s' "${1#t[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-}"; }   # v2: herdr names carry a repository prefix
+short() { printf '%s' "${1#t[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-}"; }   # herdr names carry a repository prefix
 case "$cmd" in
 "workspace create")
   n=$(next ws); echo "$(opt --cwd "$@")" >"$S/panes/w$n:p1"

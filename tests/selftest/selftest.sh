@@ -110,7 +110,7 @@ check "worktrees removed"                    test ! -d ../repo-worktrees/t1 -a !
 check "herdr workspace closed"               test -s "$FAKE_STATE/closed"
 check "subtask branches deleted, PR branch kept" bash -c "! git rev-parse -q --verify team/t1-s1 && git rev-parse -q --verify team/t1"
 
-echo "7. v2: start checks, locks, worktrees, clean, answer, identity, two repositories"
+echo "7. start checks, locks, worktrees, clean, answer, identity, two repositories"
 $team add "fifth task" "d" >/dev/null                                      # T5 (tasks[4])
 
 # 7a. a stale main stops a new run before the planner, and the task stays todo
@@ -138,7 +138,7 @@ $team run T6 --yes </dev/null >"$T/out11" 2>&1 && bad "a second run of T6 should
 check "a second run of one task is refused"      grep -q "T6 is already running in process" "$T/out11"
 wait
 
-# 7e. cleaning T1 leaves a task named T1-V2 alone (v1 deleted it by prefix)
+# 7e. cleaning T1 leaves a task named T1-V2 alone (exact names, never a prefix)
 git branch team/t1-v2 main; git branch team/t1-v2-s1 main
 git worktree add -q ../repo-worktrees/t1-v2 team/t1-v2
 $team clean T1 >/dev/null 2>&1
