@@ -1,8 +1,8 @@
-# Agent Team v2: architecture (Ports & Adapters)
+# Agent Team: architecture (Ports & Adapters)
 
-> This is the structural design of Agent Team v2: **Ports & Adapters in one process**. It covers what each part is, why we need it, and how the main flows move through the parts. The structure is settled: §8 lists the design decisions, and §9 explains why this shape was chosen over four others.
+> This is the structural design of Agent Team: **Ports & Adapters in one process**. It covers what each part is, why we need it, and how the main flows move through the parts. The structure is settled: §8 lists the design decisions, and §9 explains why this shape was chosen over four others.
 >
-> **Building v2?** Start with [SPEC.md](SPEC.md): the full behaviour, file formats, external commands, tests and build plan, written so that no access to v1 is needed. This document is its companion for the code structure. References below to v1 source files (`Pipeline/…`, `Cli/…`) are background only.
+> **Building it?** Start with [SPEC.md](SPEC.md): the full behaviour, file formats, external commands, tests and build plan. This document is its companion for the code structure.
 >
 > **Diagrams.** The diagrams are Mermaid. They render on GitHub, in JetBrains IDEs, and in VS Code's built-in Markdown preview (version 1.121 or later; no extension needed). The big picture is also drawn in plain text (§1) so it can be read anywhere.
 
@@ -145,20 +145,20 @@ flowchart TB
 
 ## 2. Why ports: turning one dependency around
 
-This one move is what makes everything else work. In v1 the logic depends on the tool. In v2 the tool depends on the logic's interface.
+This one move is what makes everything else work. Without a port, the logic depends on the tool. With one, the tool depends on the logic's interface.
 
 ```mermaid
 flowchart TB
-    subgraph V1["v1: the logic depends on herdr"]
+    subgraph Direct["Without a port: the logic depends on herdr"]
         direction LR
-        s1["AgentSupervisor<br/>(logic)"] -->|"new HerdrClient(...)<br/>knows 'idle', 'blocked', tabs"| h1["HerdrClient<br/>(herdr details)"]
+        s1["Agent logic"] -->|"creates the herdr client<br/>knows 'idle', 'blocked', tabs"| h1["herdr client<br/>(herdr details)"]
     end
-    subgraph V2["v2: both depend on the port"]
+    subgraph Port["With a port: both depend on it"]
         direction LR
         s2["FileHandoffAgents<br/>(logic)"] -->|"calls"| p2{{"IAgentRuntime<br/>(port, owned by Core)"}}
         h2["HerdrRuntime<br/>(adapter)"] -->|"implements"| p2
     end
-    V1 ~~~ V2
+    Direct ~~~ Port
     classDef core fill:#e8f0fe,stroke:#4a6fd8,color:#111
     classDef port fill:#f3e8fd,stroke:#8e44ad,color:#111
     classDef adapter fill:#f1f3f4,stroke:#777,color:#111
@@ -179,16 +179,16 @@ What turning it around gets us:
 
 ### 3.0 Overview
 
-| Part | Lives in | In one line | Why we need it | In v1 this was |
-|---|---|---|---|---|
-| **Frontend** | `Cli/Commands`, `Cli/ConsoleOperator` | How you talk to the system | Change or add UIs without touching the logic | `Cli/`, plus `Console` calls spread through the pipeline |
-| **Composition root** | `Cli/Composition.cs` | Builds everything at startup | Only one file knows the concrete classes | `TeamServices`, `PipelineServices.Create`, and `new HerdrClient` in 3 places |
-| **API** | `Core/Api` | The list of things the system can do | One way into the core, so the logic doesn't live in commands | Logic inside the `Cli/` commands |
-| **Workflow** | `Core/Workflow` | The pipeline itself | This *is* the product, and it must be readable and testable | `Pipeline/` |
-| **Agents** | `Core/Agents` | How we talk to one agent | Keeps the file protocol out of the workflow | `Agents/`, plus `IoFiles` in every stage |
-| **Domain** | `Core/Domain` | Shared words and pure rules | Rules you can test with no setup | `Board/`, `Planning/`, `Common/` |
-| **Ports** | `Core/Ports` | What the core needs from outside | The points where a technology can be swapped | Only `IProcessRunner` |
-| **Adapters** | `Adapters/<Port>.<Tech>` | One technology each | Can be replaced and faked | `Infrastructure/`, `Board/`, `Configuration/` |
+| Part | Lives in | In one line | Why we need it |
+|---|---|---|---|
+| **Frontend** | `Cli/Commands`, `Cli/ConsoleOperator` | How you talk to the system | Change or add UIs without touching the logic |
+| **Composition root** | `Cli/Composition.cs` | Builds everything at startup | Only one file knows the concrete classes |
+| **API** | `Core/Api` | The list of things the system can do | One way into the core, so the logic doesn't live in commands |
+| **Workflow** | `Core/Workflow` | The pipeline itself | This *is* the product, and it must be readable and testable |
+| **Agents** | `Core/Agents` | How we talk to one agent | Keeps the file protocol out of the workflow |
+| **Domain** | `Core/Domain` | Shared words and pure rules | Rules you can test with no setup |
+| **Ports** | `Core/Ports` | What the core needs from outside | The points where a technology can be swapped |
+| **Adapters** | `Adapters/<Port>.<Tech>` | One technology each | Can be replaced and faked |
 
 The cards below all use the same layout: **What**, **Why we need it**, **Knows / Doesn't know**, **Shape**. "Shape" is a C# sketch that we refine in Phase 1.
 
@@ -198,7 +198,7 @@ The cards below all use the same layout: **What**, **Why we need it**, **Knows /
 
 **What.** The `team` command. Each command does three things: parse the arguments, call `TeamApi`, print the result and choose the exit code. Next to the commands sits `ConsoleOperator`, which implements the `IOperator` port for a terminal. It prints timestamped progress lines, asks the plan question (`[y/N]`), rings the bell, and runs `NOTIFY_CMD`.
 
-**Why we need it.** Today the pipeline itself calls `Console.ReadLine()` to ask about the plan (v1 problem #2). So the logic *is* the terminal UI, and a second UI would mean editing the logic. With a separate frontend, a web page or a herdr sidebar is just another frontend. It calls the same `TeamApi` and implements `IOperator` in its own way: a button instead of `[y/N]`, a toast instead of the bell.
+**Why we need it.** If the pipeline itself called `Console.ReadLine()` to ask about the plan, the logic would *be* the terminal UI, and a second UI would mean editing the logic. With a separate frontend, a web page or a herdr sidebar is just another frontend. It calls the same `TeamApi` and implements `IOperator` in its own way: a button instead of `[y/N]`, a toast instead of the bell.
 
 **Where herdr fits.** You still *watch* and *answer* the agents in herdr tabs, and that doesn't change. herdr is your window onto the **agents**. The CLI is your window onto the **orchestrator**. In the code, herdr is something the core drives, so it sits behind a port (§3.8.3).
 
@@ -226,7 +226,7 @@ return result.AnyBlockedOrFailed ? ExitCodes.Failure : ExitCodes.Success;
 2. Creates one adapter per port, choosing it by `BOARD` / `RUNTIME` / `CODE_HOST`. Each adapter reads its own keys.
 3. Hands the adapters to `TeamApi`.
 
-**Why we need it.** *Something* has to know the concrete classes. If one file does, a swap is a one-line change. Without it, `new HerdrClient(...)` spreads around: v1 has it in 3 places. We use no DI container. Plain `new` keeps the tool free of NuGet packages and keeps the wiring visible.
+**Why we need it.** *Something* has to know the concrete classes. If one file does, a swap is a one-line change. Without it, `new HerdrRuntime(...)` spreads to every place that needs an agent. We use no DI container. Plain `new` keeps the tool free of NuGet packages and keeps the wiring visible.
 
 **Knows:** every concrete adapter class and every config key that selects one.
 **Doesn't know:** any rules. There are no `if`s about tasks here.
@@ -269,7 +269,7 @@ Composition provides **only the ports**. `TeamApi` builds the core's own objects
 **What.** The use cases, meaning the full list of things the system can do: **Board, Add, Run, Answer, Clean, Doctor**. They take plain requests in and give plain results back. They never print anything.
 
 **Why we need it.**
-- **One way in.** Every frontend calls the same six methods, so no frontend repeats any logic. v1 problem #9 was exactly that: picking the next task, computing ids, the clean steps and the doctor checks all lived inside the commands.
+- **One way in.** Every frontend calls the same six methods, so no frontend repeats any logic. Otherwise picking the next task, computing ids, the clean steps and the doctor checks end up inside the commands, and every new frontend has to copy them.
 - **A home for rules about the *request*,** as opposed to rules about the pipeline:
   - With no ID, take the next todo task by priority.
   - `--all` repeats.
@@ -320,7 +320,7 @@ The results are data: `TaskView` (id, title, status, PR, subtasks), `RunResult` 
 **Knows:** the order of the stages, the limits (`MAX_QA_ROUNDS`, `MAX_REVIEW_ROUNDS`, `MAX_PARALLEL`), when to alert you, what to save and when.
 **Doesn't know:** `.team/io` file names, herdr, git flags, JSON, files of any kind. plan.json is read and written through `IRunFolder` (§3.8.2).
 
-**Each stage's constructor lists exactly what it uses.** v1 had one shared service bag (problem #1):
+**Each stage's constructor lists exactly what it uses,** instead of taking one shared bag of services:
 
 | Class | Uses |
 |---|---|
@@ -365,13 +365,13 @@ Every stage skips the work that `RunState` already records as finished. That's w
 5. Parses the first line (`STATUS:` or `VERDICT:`, markdown decoration allowed).
 6. Copies the note or report to the run folder.
 
-**Read-only roles leave no trace.** The planner, QA and the reviewer may not change code. v1 only throws away their *uncommitted* changes (`reset --hard HEAD`), so a commit survives, and a reviewer could approve a change it made itself. Here the read-only turn check also asks: still on the branch, at the commit noted in step 2? If not, the worktree is put back at that commit and the agent is nudged: "You are read-only: your commit was undone. Write what should change in your report instead." Uncommitted leftovers are thrown away after every read-only turn, as in v1.
+**Read-only roles leave no trace.** The planner, QA and the reviewer may not change code. Throwing away only their *uncommitted* changes (`reset --hard HEAD`) isn't enough: a commit would survive, and a reviewer could approve a change it made itself. So the read-only turn check also asks: still on the branch, at the commit noted in step 2? If not, the worktree is put back at that commit and the agent is nudged: "You are read-only: your commit was undone. Write what should change in your report instead." Uncommitted leftovers are thrown away after every read-only turn.
 
 **The developer's check, in full:** the note says `DONE`, the tree is clean, the worktree is still on its branch, there are new commits, a required ref is merged, and none of the new commits touch the tool's own folder (`.team/`, except with `ALLOW_TEAM_EDITS=1`). That last one keeps a developer from "fixing" the tests by setting `TEST_CMD=true` in config.sh. The running orchestrator never reads a worktree's copy (§5.1), but the commit would reach the PR. `ALLOW_TEAM_EDITS=1` is for a repository that develops this tool itself.
 
-**Nothing to change.** A developer may answer `STATUS: NO_CHANGE` with a reason, when the work is already there: an earlier subtask did it, or a review item is already handled. The check then skips "new commits", and the reason goes to whoever checks next: QA tests the subtask as usual, and the next review round reads it. Without this, the only honest answer would be `BLOCKED`, and a rerun would ask the same thing forever; the nudge "no new commits" would also push an agent to make a junk commit. It isn't allowed for a merge fix, which must merge. **Disagreeing** with QA or the reviewer stays `BLOCKED`, as in v1 (`roles/dev.md`): you decide those.
+**Nothing to change.** A developer may answer `STATUS: NO_CHANGE` with a reason, when the work is already there: an earlier subtask did it, or a review item is already handled. The check then skips "new commits", and the reason goes to whoever checks next: QA tests the subtask as usual, and the next review round reads it. Without this, the only honest answer would be `BLOCKED`, and a rerun would ask the same thing forever; the nudge "no new commits" would also push an agent to make a junk commit. It isn't allowed for a merge fix, which must merge. **Disagreeing** with QA or the reviewer is `BLOCKED` (`roles/dev.md`): you decide those.
 
-**Why we need it.** In v1, the file protocol leaks into every stage: 75 `IoFiles.` references, plus first-line comparisons in `DevQaLoop` and `ReviewStage` (problem #7). Here the split is:
+**Why we need it.** Without it, the file protocol leaks into every stage: each stage builds file names and compares first lines itself. Here the split is:
 - The workflow says **what**: "develop s1, and here is QA's report".
 - It gets back a **typed answer**: `Done`, `Blocked(reason)`, `Pass`, `Fail(report)` or `Approve(pr)`.
 - File names, `STATUS:` / `VERDICT:` lines, nudge wording and spec wording live only here.
@@ -437,7 +437,7 @@ ReviewTurn = Approve(string prTitle, string prBody) | Changes(Report report) | F
 - **Rules you can test in milliseconds with no setup.** For example: is this plan valid, which subtasks are ready, what status does the board show for this stage, what is the slug of `PROJ-12`.
 - **One meaning per word.** "Subtask merged" means the same thing in every module.
 
-In v1 these classes also carry JSON attributes (problem #4), and `PlanReader` reads files itself.
+These classes carry no JSON attributes and never read files: the tasks.json and state.json formats live in their adapters, and `PlanValidator` checks plan text it is handed.
 
 **Knows:** nothing outside itself. There's no `async` and no I/O in this folder.
 
@@ -451,8 +451,8 @@ string                Names.Developer("t1", "s1");     // "dev-t1-s1" (herdr add
 string                Names.SubtaskBranch("t1", "s1"); // "team/t1-s1"
 bool                  Names.BelongsToTask("api", "team/api-v2-s1");   // false: only team/api and team/api-s<n>
 ```
-- **`PlanValidator`** keeps v1's rules (ids `s1…`, a title, acceptance criteria, at most `MAX_SUBTASKS`, dependencies that name other subtasks) and adds one: **no dependency cycles**. v1 only rejects a subtask that depends on itself (`Planning/PlanReader.cs:44`), so `s2 → s3 → s2` passed, and the build stopped later with a puzzling "work left, none ready". Now the planner is nudged: "s2 and s3 depend on each other: s2 → s3 → s2". The same check runs on a plan.json you edited (§5.9).
-- **`Names.BelongsToTask`** is the one rule for "is this branch or worktree folder part of task t1?". `team clean` uses it. v1 matched the prefix `team/<slug>-*` and force-deleted what matched, so cleaning task `api` also deleted task `api-v2`'s branches and worktrees (§5.11).
+- **`PlanValidator`** checks ids `s1…`, a title, acceptance criteria, at most `MAX_SUBTASKS`, dependencies that name other subtasks, and **no dependency cycles**. Rejecting only a subtask that depends on itself isn't enough: `s2 → s3 → s2` would pass, and the build would stop later with a puzzling "work left, none ready". Instead the planner is nudged: "s2 and s3 depend on each other: s2 → s3 → s2". The same check runs on a plan.json you edited (§5.9).
+- **`Names.BelongsToTask`** is the one rule for "is this branch or worktree folder part of task t1?". `team clean` uses it. A prefix match (`team/<slug>-*`) would let cleaning task `api` also delete task `api-v2`'s branches and worktrees (§5.11).
 - **`RunState`** is immutable. Only `Run` changes it, one change at a time (§3.4).
 
 ---
@@ -490,14 +490,14 @@ Every adapter has its own folder, named `Adapters/<Port>.<Technology>/`, and exp
 
 **Why a port.** Tasks may live in tasks.json today and in Jira, Linear or GitHub Issues tomorrow. The core needs exactly four things from any of them: list, find, add, save progress.
 
-**The board is not the run's memory.** The core *reads* a task once, at the start of a run. After that it only *writes* to the board: a copy of the progress, made from `RunState`. It never asks the board what to do next. So a slow, remote board with its own status names never sits in the scheduling loop (v1 problem #5).
+**The board is not the run's memory.** The core *reads* a task once, at the start of a run. After that it only *writes* to the board: a copy of the progress, made from `RunState`. It never asks the board what to do next. So a slow, remote board with its own status names never sits in the scheduling loop (§9.4).
 
 **tasks.json is your local board, and it isn't committed.** If it were in git, every status change would leave your main checkout with an uncommitted change. If main only accepts changes through PRs, that change could never reach anyone else. It would also give every worktree its own stale copy of the board. So `.team/tasks.json` goes into `.git/info/exclude`, next to `io/` and `runs/`. A missing file is an empty board, and `team add` creates it. If git already tracks the file, `team run` and `team doctor` warn and print the one command that fixes it: `git rm --cached .team/tasks.json`. **A board shared with a team** comes from a shared adapter, such as GitHub Issues or Jira (§5.13). That's what the port is for.
 
 **The adapter hides:**
 - the JSON format (snake_case keys, status names)
 - keeping fields it doesn't know
-- atomic writes, and a lock *across processes* around every read-change-write. Two runs of different tasks in two panes, or `team add` during a run, must not lose each other's updates. v1's lock only works inside one process.
+- atomic writes, and a lock *across processes* around every read-change-write. Two runs of different tasks in two panes, or `team add` during a run, must not lose each other's updates, so a lock inside one process isn't enough.
 - the id rule (`T<highest+1>`) and the default priority
 
 Jira would choose its own keys (`PROJ-123`), so the id rule belongs to the board and not to the core.
@@ -544,19 +544,19 @@ interface IRunFolder : IAsyncDisposable                            // disposing 
     void AppendRunLog(string text);                                      // RunLog writes one line at a time
 }
 ```
-- **state.json has a version.** A run left by an older v2 can be read, or upgraded, on purpose. A file from a *newer* version stops the run: "runs/t1/state.json was written by a newer team (format 2): update team, or team clean T1 --reset". It's never misread.
-- **Earlier attempts are kept.** Every `team run` of a run that already exists is a new attempt (`RunState.Attempt`). Before it writes anything, `Run` calls `KeepAttemptAsync`, which copies `reports/` and `logs/` to `attempts/<n>/`. Rounds start again at 1 in a new attempt, so without this, `s1-qa-r1.md` from the first attempt would be overwritten. `reports/` keeps v1's flat names and always holds the newest copy: the self-test reads it. (The agent itself loses nothing: it keeps its conversation.)
+- **state.json has a version.** A run left by an older build can be read, or upgraded, on purpose. A file from a *newer* version stops the run: "runs/t1/state.json was written by a newer team (format 2): update team, or team clean T1 --reset". It's never misread.
+- **Earlier attempts are kept.** Every `team run` of a run that already exists is a new attempt (`RunState.Attempt`). Before it writes anything, `Run` calls `KeepAttemptAsync`, which copies `reports/` and `logs/` to `attempts/<n>/`. Rounds start again at 1 in a new attempt, so without this, `s1-qa-r1.md` from the first attempt would be overwritten. `reports/` keeps flat names and always holds the newest copy: the self-test reads it. (The agent itself loses nothing: it keeps its conversation.)
 
 #### 3.8.3 Agent runtime: `IAgentRuntime` → `HerdrRuntime`
 
 **Why a port.** Where agents physically run is a technology choice: herdr tabs, tmux panes, headless `claude -p` processes, or a cloud sandbox. The turn protocol above it (§3.5) is the same for all of them.
 
-**The adapter hides** about 250 lines of v1 (`HerdrClient`, `HerdrWorkspace`, and the waiting logic in `AgentSupervisor`):
+**The adapter hides** everything herdr-specific (`HerdrRuntime`, `HerdrWorkspaces`, `HerdrCli`):
 - **Workspaces and tabs.** One workspace per task, recreated if you closed it by hand. One labelled tab per agent.
 - **Starting an agent.** The start arguments (`--` only when args are set), and startup screens such as "trust this folder?".
 - **Reading herdr's status.** The status words (`idle`, `done`, `working`, `blocked`, `unknown`), and the fallback when herdr's status field can't be read.
 - **Its own settings.** `HerdrOptions`: `NEEDS_YOU_MAX_MIN`, `START_TIMEOUT_MS` and `BLOCK_POLL_S`, read from the config by Composition (§3.2). The core's `Settings` has no herdr section.
-- **Waiting.** 60-second wait slices. While an agent is blocked (a permission prompt, a startup screen), the adapter calls `watcher.NeedsYouAsync(agent, why)` and pauses the clock, for at most `NEEDS_YOU_MAX_MIN`. The watcher belongs to the core: the Agents module alerts you and writes the line to run.log. So the adapter decides *when* you're needed, the core decides *how* to tell you, and every alert reaches run.log. v1's alert and a v2 adapter holding `IOperator` would both have skipped the log. The default 0 means no limit, as in v1, which suits you being at the screen. For an unattended `--all` run, set it: after the limit the turn ends as `StayedBlocked`, so only that subtask is blocked and the rest go on.
+- **Waiting.** 60-second wait slices. While an agent is blocked (a permission prompt, a startup screen), the adapter calls `watcher.NeedsYouAsync(agent, why)` and pauses the clock, for at most `NEEDS_YOU_MAX_MIN`. The watcher belongs to the core: the Agents module alerts you and writes the line to run.log. So the adapter decides *when* you're needed, the core decides *how* to tell you, and every alert reaches run.log. An adapter holding `IOperator` would have skipped the log. The default 0 means no limit, which suits you being at the screen. For an unattended `--all` run, set it: after the limit the turn ends as `StayedBlocked`, so only that subtask is blocked and the rest go on.
 - **Never typing into a busy agent.** `SendAsync` first waits until the agent has settled. After Ctrl+C the agents keep running on purpose, so a resumed run can find one still in the middle of a turn. A second prompt would be queued behind its work.
 - **Closing one agent.** `CloseAsync` closes an agent's tab (`herdr tab close`, with the tab id remembered from `tab create`) once its work is merged, so a task doesn't keep a dozen idle agent sessions until `team clean`. It's best effort: a failure is a log line, never an error.
 - **Later:** recognise known messages ("usage limit reached", "please log in") for known agent kinds, and return `Unavailable(reason)` for a more precise message. Until then the workflow's silent-turn rule covers it (§5.5).
@@ -604,7 +604,7 @@ It doesn't need git flags or folder paths. The adapter owns `WORKTREE_ROOT`, bra
 
 **Is the developer still on its branch?** `IsOnBranchAsync` is part of the developer's turn check. A developer that made its own branch inside the worktree and committed there would pass every other check. The merge of `team/t1-s1` would then succeed and change nothing.
 
-**Putting a worktree back.** `RestoreAsync(head)` puts the worktree back on its own branch, at that commit, with nothing uncommitted. It replaces v1's "discard changes", which only reset to the current commit. The Agents module calls it after every read-only turn with the commit it noted before the turn, so a commit made by QA or the reviewer is undone too (§3.5). After a test run it's called with the current commit, which throws away the tests' leftovers as before.
+**Putting a worktree back.** `RestoreAsync(head)` puts the worktree back on its own branch, at that commit, with nothing uncommitted. Resetting to the current commit wouldn't be enough. The Agents module calls it after every read-only turn with the commit it noted before the turn, so a commit made by QA or the reviewer is undone too (§3.5). After a test run it's called with the current commit, which throws away the tests' leftovers.
 
 **Who commits.** Agents commit, and so does every `merge --no-ff` the orchestrator makes. Without a git identity the first merge would fail, after all the agents' work. So `CheckAsync` runs `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT`. They fail exactly when a commit would ("Please tell me who you are"), they honour both `user.name`/`user.email` and the `GIT_AUTHOR_*`/`GIT_COMMITTER_*` variables, and they write nothing. A failure is a FAIL with the command that fixes it, in both `team doctor` and the tool check before every run.
 
@@ -793,7 +793,7 @@ sequenceDiagram
     Cmd-->>U: prints the result and exits 0 or 1
 ```
 - **Always the main checkout.** `.team` is committed, so every worktree has its own copy of the tool. That includes the task worktree, where your herdr shell tab opens. A copy on a branch is older than the real tool, and it would make `team run` create a second worktrees folder. So the launcher finds the main checkout (`git rev-parse --git-common-dir`) and runs that copy, before any C# starts. Outside a repository it just uses its own copy.
-- `team help` returns before step 5, so it works outside a repository, as in v1.
+- `team help` returns before step 5, so it works outside a repository.
 - Ctrl+C cancels the token that runs through every call, and the exit code is 130.
 
 ### 5.2 `team add` and `team board`: the shortest path through every layer
@@ -911,7 +911,7 @@ flowchart TD
 
 | Check | Result | What you see |
 |---|---|---|
-| Base branch | detached HEAD | stop: "the repository is on a detached HEAD; set BASE_BRANCH in .team/config.sh" (as in v1) |
+| Base branch | detached HEAD | stop: "the repository is on a detached HEAD; set BASE_BRANCH in .team/config.sh" |
 | Base is current | `Behind` or `Diverged` | stop: "main is 3 commits behind origin/main: run git pull, then team run T1 again" |
 | | `Ahead` | warning: "main has 2 commits that aren't on origin/main: they will be part of the PR" |
 | | `NoRemote` or `FetchFailed` | warning: "could not fetch origin: using local main as it is". Offline work still runs. |
@@ -921,7 +921,7 @@ flowchart TD
 
 - **Only for a new run.** A resumed run keeps the base and the branch it started from. Fetching or rebasing halfway through would change the ground under work that is already merged.
 - **A stop leaves nothing behind.** No `RunState` is saved, and the board still shows `todo`. The task worktree is removed, and so is `team/t1` if it has no commits of its own, which is always true at this point because no agent has run. A branch that existed before the run is kept. So after you fix main or `TEST_CMD`, `team run T1` simply starts again from the current main.
-- **An interrupted start is redone.** Ctrl+C or a crash *during* `SETUP_CMD` leaves a half-set-up worktree, and v1 would skip setup next time because the folder exists. Here, no state.json means the start checks never finished. So a task worktree found at the start of a new run is a leftover: it's removed and made again, and setup runs again. That's safe because no agent has worked in it.
+- **An interrupted start is redone.** Ctrl+C or a crash *during* `SETUP_CMD` leaves a half-set-up worktree, and taking "the folder exists" as "set up" would skip setup next time. No state.json means the start checks never finished. So a task worktree found at the start of a new run is a leftover: it's removed and made again, and setup runs again. That's safe because no agent has worked in it.
 - **`--skip-baseline`** is for a task whose whole point is to fix failing tests on main.
 - **The cost** is one extra test run per task, before the planner. It makes the test runs in the Dev ⇄ QA loop meaningful: when they fail, the developer's change caused it.
 
@@ -1040,12 +1040,12 @@ flowchart TD
     class next dom
     class prep,merge,again,rel port
 ```
-- A failed subtask doesn't stop its siblings. Anything that depends on it never becomes ready, so the stage ends with "work left, none ready" and calls you. This matches step 3 of v1's self-test ("healthy sibling subtask still merged").
-- If `SETUP_CMD` fails or times out, that subtask is blocked and its worktree is removed (`RemoveAsync(deleteBranch: false)`), so the next run sets it up again. v1 kept the half-set-up worktree and skipped setup on the next run.
+- A failed subtask doesn't stop its siblings. Anything that depends on it never becomes ready, so the stage ends with "work left, none ready" and calls you. Step 3 of the self-test checks it ("healthy sibling subtask still merged").
+- If `SETUP_CMD` fails or times out, that subtask is blocked and its worktree is removed (`RemoveAsync(deleteBranch: false)`), so the next run sets it up again.
 - **Setup counts only once it's recorded.** When `SETUP_CMD` passes, the subtask's entry in `RunState` gets `SetUp = true`. A worktree that exists without it was interrupted during setup (Ctrl+C, a crash): it's removed and made again before setup runs. "The folder exists" is never taken to mean "set up".
 - **Parallel loops change `RunState` one at a time**, through `run.UpdateAsync` (§3.4). Two subtasks that finish at the same moment can't corrupt state.json or crash the run.
 - **A merge that fails for another reason than a conflict**, such as an uncommitted edit in the task worktree, blocks s1 with git's own message. No developer is sent to fix a conflict that doesn't exist (§3.8.4).
-- **An unexpected error inside one subtask's loop**, such as a disk error, blocks only that subtask: `Blocked("unexpected error, see run.log")`, with the stack trace in run.log. Its siblings still finish and merge. Ctrl+C is never caught this way. v1 waited for the whole wave together, so one exception lost every result in the wave.
+- **An unexpected error inside one subtask's loop**, such as a disk error, blocks only that subtask: `Blocked("unexpected error, see run.log")`, with the stack trace in run.log. Its siblings still finish and merge. Ctrl+C is never caught this way. Waiting for the whole wave together would lose every result in the wave to one exception.
 - **Once s1 is merged**, its two agents are closed and its worktree is removed. Its branch stays until `team clean`, and its reports are already in `runs/t1/reports/`. Without this, a task with 5 subtasks would keep about 14 agent sessions and 6 worktrees, each with its own `node_modules`. Merge fixes run *before* the merge, so they still have everything they need.
 
 ### 5.7 Review and publish
@@ -1089,7 +1089,7 @@ sequenceDiagram
         Pu->>S: Stage = Done, board: pr_open + url
     end
 ```
-- **The last round's CHANGES isn't fixed in that run.** v1 started a fix after every CHANGES, including the last one, then stopped without reviewing it (`Pipeline/ReviewStage.cs:38-73`): a developer-and-QA cycle that nobody reviewed, with its commit left on the branch. Here the last round ends the run as Blocked with the report, and you decide. A rerun starts the review again at round 1 (§5.9). `MAX_REVIEW_ROUNDS` still counts reviews; there is one fix fewer.
+- **The last round's CHANGES isn't fixed in that run.** A fix started after the last review would never be reviewed: a developer-and-QA cycle that nobody checks, with its commit left on the branch. So the last round ends the run as Blocked with the report, and you decide. A rerun starts the review again at round 1 (§5.9). `MAX_REVIEW_ROUNDS` counts reviews, so there is one fix fewer than reviews.
 - **A fix answered `NO_CHANGE`:** the next review round's assignment includes the developer's reason, so the reviewer can accept it or insist.
 - If push or PR creation fails, the outcome is **Failed**, not Blocked. The stage stays at `Publishing` and the board keeps showing `approved`. `team run T1` then retries only those two steps. The retry is safe even if GitHub did create the PR the first time: an open PR for `team/t1` is reused (§3.8.5).
 
@@ -1153,11 +1153,11 @@ sequenceDiagram
 - **Who gets it.** The planner, while planning is blocked. Otherwise the one blocked job. With several blocked jobs you name one: `team answer T1 s2 "…"`. With no open question the command refuses and says so.
 - **It's recorded.** The answer is saved in `RunState`, written to run.log and copied to `reports/`. It reaches the agent even if its session was closed, because it's in the assignment, not in a chat.
 - Every blocked message that asks you something ends with the exact `team answer` line.
-- **How long it waits for you.** With `NEEDS_YOU_MAX_MIN` set, an unanswered prompt ends the turn after that many minutes (`TurnEnd.StayedBlocked`), and only that subtask is blocked. The default 0 waits as long as it takes, as in v1. If you answer later, the next run finds that agent busy or done, and waits for it before sending anything (§3.8.3).
+- **How long it waits for you.** With `NEEDS_YOU_MAX_MIN` set, an unanswered prompt ends the turn after that many minutes (`TurnEnd.StayedBlocked`), and only that subtask is blocked. The default 0 waits as long as it takes. If you answer later, the next run finds that agent busy or done, and waits for it before sending anything (§3.8.3).
 
 ### 5.9 Resume: where a run continues
 
-`RunState.Stage` is the single answer to "where does a resumed run continue?". It replaces v1's eight marker files (§9.4).
+`RunState.Stage` is the single answer to "where does a resumed run continue?". No marker files, and no guessing from which files exist (§9.4).
 
 ```mermaid
 stateDiagram-v2
@@ -1257,7 +1257,7 @@ sequenceDiagram
     Api-->>Cli: CleanResult (what was removed)
     Cli-->>U: prints it
 ```
-- **Exact names only.** v1 deleted every branch matching `team/<slug>-*` with `branch -D`, and force-removed every worktree folder matching `<slug>-*` (`Cli/CleanCommand.cs:33,60`, `Infrastructure/GitClient.cs:50,63`). So `team clean api` also deleted task `api-v2`'s integration branch `team/api-v2`, with all its merged work. Here only `team/<slug>` and `team/<slug>-s<n>`, and the folders with the same names, belong to a task (`Names.BelongsToTask`, §3.6).
+- **Exact names only.** Deleting every branch matching `team/<slug>-*` with `branch -D`, and force-removing every worktree folder matching `<slug>-*`, would let `team clean api` also delete task `api-v2`'s integration branch `team/api-v2`, with all its merged work. So only `team/<slug>` and `team/<slug>-s<n>`, and the folders with the same names, belong to a task (`Names.BelongsToTask`, §3.6).
 
 ### 5.12 `team doctor`
 
@@ -1323,7 +1323,7 @@ What `JiraBoard` would have to do. This is the whole job:
 
 **Files touched:** `Adapters/Board.Jira/` (new), one `case` in `Composition.cs`, three lines in `config.sh`, and `JIRA_TOKEN` in your `config.local.sh` or the environment, never in config.sh (§3.8.8). **Not touched:** Core, the commands, the other adapters, *as long as one person runs the team on that board*.
 
-**What the Jira adapter must handle.** These aren't needed for tasks.json, so they're work for that adapter, not for v2.0:
+**What the Jira adapter must handle.** These aren't needed for tasks.json, so they're work for that adapter, not built yet:
 - **Comments.** `SaveProgressAsync` runs after every change that matters, which is dozens of times per task. A new comment each time would bury the issue.
 - **Transitions.** Jira workflows only allow some moves (often not Done → In Progress), and each move has an id. The adapter moves only when the status changes, and a move Jira refuses is a failed board write: a warning, and the run goes on (§5.10).
 - **Claiming a task.** With a shared board, two people can start the same issue. Our task lock is a file on one machine (§3.8.2), so it can't stop that. The fix is `ITaskBoard.TryClaimAsync(taskId)`: Jira assigns the issue, or refuses if someone else has it. This is the one **core** change a shared board needs, so it's added with the first shared adapter, not now.
@@ -1365,7 +1365,7 @@ flowchart TB
 | Agents | assignment files, checks, nudges, first-line parsing | `IAgentRuntime` (scripted), temp worktree | ~100 ms |
 | Adapters | the real JSON file, real git in a temp repo, herdr and gh via fake-bin | none (real tools) | seconds |
 | Contracts | each fake behaves like its real adapter | the fake *and* the real adapter, same tests | seconds |
-| End to end | v1's `selftest.sh`, 55 checks | fake herdr + fake gh | ~1 minute |
+| End to end | `tests/selftest/selftest.sh`, 64 checks | fake herdr + fake gh | ~1 minute |
 
 **Contract tests keep the fakes honest.** A workflow test is only as good as its fakes. If `FakeSourceControl` merges in a way real git doesn't, the workflow tests pass and the real run fails. So each port has one abstract test class, and it runs twice: once against the fake, once against the real adapter. The ports: `ITaskBoard` (`InMemoryBoard`, `JsonFileBoard`), `IRunStore`, `ISourceControl` (the fake, git in a temp repo), and `IShell` (`FakeShell`, `BashShell`). A new adapter, such as `JiraBoard`, gets the same tests for free.
 
@@ -1375,18 +1375,18 @@ flowchart TB
 
 ```
 agent-team-csharp/                    this folder = exactly what a user copies into a repo as .team/
-├── bin/team                          v1's build-on-change launcher, now building AgentTeam.Cli;
+├── .gitignore                        anchored to .team/: local files, build output, editor files; keeps bin/team
+├── bin/team                          launcher: builds AgentTeam.Cli when a source file changes;
 │                                     always runs the main checkout's copy (§5.1)
-├── config.sh                         the team's settings, committed: v1 keys + BOARD=json, RUNTIME=herdr,
-│                                     CODE_HOST=github, TEST_TIMEOUT_MIN=20, SETUP_TIMEOUT_MIN=30,
-│                                     SERIAL_TESTS=0, ALLOW_TEAM_EDITS=0, and a herdr section
+├── config.sh                         the team's settings, committed: project, roles, limits, gates,
+│                                     BOARD=json, RUNTIME=herdr, CODE_HOST=github, and a herdr section
 │                                     (NEEDS_YOU_MAX_MIN=0, START_TIMEOUT_MS, BLOCK_POLL_S). No secrets.
 ├── config.local.sh                   optional, yours, not committed: secrets and personal settings (§3.8.8)
-├── tasks.json                        your local board, v1's format; not committed, made by `team add`
-├── roles/                            v1's, plus STATUS: NO_CHANGE in roles/dev.md (§3.5)
+├── tasks.json                        your local board (SPEC §6.2); not committed, made by `team add`
+├── roles/                            planner.md · dev.md · qa.md · reviewer.md (§3.5)
 ├── AGENTS.md                         how to work on the tool: where things are, build and test, rules
-├── docs/                             GUIDELINES.md (v1's rules template) · README.md (for users) · SPEC.md ·
-│                                     ARCHITECTURE.md · flow/*.md (v1's diagrams, still true)
+├── docs/                             GUIDELINES.md (the rules template) · README.md (for users) · SPEC.md ·
+│                                     ARCHITECTURE.md · flow/*.md (the user-facing diagrams)
 ├── src/
 │   ├── AgentTeam.Core/               references nothing
 │   │   ├── Api/        TeamApi.cs · Requests.cs (RunRequest, RunResult, AnswerResult, CleanResult, DoctorReport) · Cleaner.cs · Doctor.cs
@@ -1416,7 +1416,7 @@ agent-team-csharp/                    this folder = exactly what a user copies i
 │       └── ConsoleOperator.cs     IOperator for a terminal
 └── tests/
     ├── AgentTeam.Tests/              Domain/ · Workflow/ · Agents/ · Adapters/ · Contracts/ · Architecture/ · Fakes/
-    └── selftest/                     v1's selftest.sh + fake-bin/{herdr,gh}: the parity check
+    └── selftest/                     selftest.sh + fake-bin/{herdr,gh}: the whole pipeline, end to end
 ```
 
 ---
@@ -1470,14 +1470,14 @@ These shape the code inside the parts. All were decided on 2026-12-02. [SPEC.md 
 4. **The size of `TeamApi`.** **Decided:** one class with six methods. Run, Clean and Doctor hand off to `TaskRunner`, `Cleaner` and `Doctor` inside the core. *Rejected:* one class per use case.
 5. **`ProcessRunner` sharing.** **Decided:** `Adapters/Shared/`, internal, used by the git, gh, herdr and bash adapters. That's the one exception to "adapters never touch each other", and it's a helper, not an adapter.
 6. **Who raises the NEEDS YOU alert?** **Decided:** the adapter decides *when*, and the core alerts. `SendAsync` gets an `IWaitWatcher` from the Agents module and calls `NeedsYouAsync`; the Agents module alerts through `IOperator` and writes run.log (§3.8.3). Waiting rules are herdr-specific, so they stay in the adapter, and the port stays at 5 methods. *Rejected:* giving the adapter `IOperator`, which skipped run.log and broke "adapters never log"; and returning `Blocked` plus a separate wait method, which moves herdr's waiting rules into the core.
-7. **`--all` with tasks that build on each other.** Every task starts from main, and T1's PR is still open when T2 starts, so T2 never sees T1. Fetching doesn't help, because T1 isn't merged yet. **Decided:** in v2.0, `--all` is for independent tasks only, and the README and `team help` say so. *Later:* a `depends_on` field on the board, and `--all` skips a task until the tasks it depends on are merged. *Rejected:* building T2 on top of `team/t1` (stacked PRs), which is harder to review and to merge in the right order.
+7. **`--all` with tasks that build on each other.** Every task starts from main, and T1's PR is still open when T2 starts, so T2 never sees T1. Fetching doesn't help, because T1 isn't merged yet. **Decided:** `--all` is for independent tasks only, and the README and `team help` say so. *Later:* a `depends_on` field on the board, and `--all` skips a task until the tasks it depends on are merged. *Rejected:* building T2 on top of `team/t1` (stacked PRs), which is harder to review and to merge in the right order.
 8. **The form of the agent-name prefix** (§3.8.3). **Decided:** `t` plus 4 hex characters of a hash of the repository path, in front of the name: `t3f2a-dev-t1-s1`. The adapter never has to take the names apart, and the longest name stays at 30 characters. *Rejected:* the repository's folder name (`api-dev-t1-s1`). It's easier to read in `herdr agent list`, but two clones of one repository would collide, and long folder names would have to be cut.
 
 ---
 
 ## 9. Why this shape
 
-This section records why v2 is Ports & Adapters and not something else, so a later change doesn't reopen a settled question by accident. If a new need breaks one of these reasons, change the design here first, then the code.
+This section records why the tool is Ports & Adapters and not something else, so a later change doesn't reopen a settled question by accident. If a new need breaks one of these reasons, change the design here first, then the code.
 
 ### 9.1 The starting idea, and two corrections
 
@@ -1491,7 +1491,7 @@ The first sketch was **frontend → API → logic → DB**: keep the UI, the ent
 | Option | Shape | Verdict |
 |---|---|---|
 | A. Layered (N-tier) | CLI → API → Logic → DB, with herdr, git and gh at the bottom as "infrastructure" | **No.** The logic imports the storage layer's types, so swapping tasks.json → Jira changes logic files too. "Infrastructure" becomes a junk drawer, and herdr has no natural place. Adding interfaces to fix that turns it into B. |
-| **B. Ports & Adapters** ★ | The core owns small interfaces (ports); one adapter per technology implements each | **Chosen, in one process.** Every outside system can be replaced or faked, the core is unit-tested in milliseconds, and it still runs as simply as v1. The cost is about 8 interfaces to design well; keep them few and coarse so they don't turn shallow. |
+| **B. Ports & Adapters** ★ | The core owns small interfaces (ports); one adapter per technology implements each | **Chosen, in one process.** Every outside system can be replaced or faked, the core is unit-tested in milliseconds, and it still runs as one simple process. The cost is about 8 interfaces to design well; keep them few and coarse so they don't turn shallow. |
 | C. Client–server | CLI or web UI → HTTP → team server → adapters | **Not now.** It gives several frontends at once and runs that outlive the terminal. It also brings process lifecycle, ports, auth and IPC errors, and Ctrl+C would behave differently. That's too much for a tool one person uses for one task at a time. With B, a server is just another frontend calling `TeamApi`. |
 | D. Event-driven state machine | event → reducer(state) → commands → adapters → events | **Take half.** Keep one saved `RunState` with an explicit `Stage`, so resume has one answer (§5.9). Drop the rest: the flow would stop reading from top to bottom, it needs many small event and command types, and it's harder to debug than plain async code. |
 | E. Workflow engine | pipeline.yaml → engine → stage plugins | **No.** Nobody needs that generality yet. The YAML turns into a programming language, and errors and resume become generic and opaque. The role files already give users the customisation they need; stages stay in code. |
@@ -1517,21 +1517,21 @@ From *A Philosophy of Software Design* (Ousterhout): working code isn't enough, 
 6. **Define errors out of existence.** Idempotent operations (`EnsureWorktree`, `EnsureStarted`, `Close`) instead of check, then act, then handle the race. Stages return an `Outcome` that carries a reason, not a `bool`.
 7. **Obvious code.** `TaskRunner` fits on one screen and follows the order of the pipeline diagram.
 
-### 9.4 What v1's structure got wrong
+### 9.4 The problems this structure prevents
 
-v1 works. Its problems were about which module knows what, and each one is the reason for a part of this design.
+A tool like this works even when it's built as one tangle. Its problems are about which module knows what, and each one below is the reason for a part of this design.
 
-| v1 | Effect | v2's answer |
+| The tempting shortcut | Effect | The answer here |
 |---|---|---|
-| Every stage took one bag of 7–10 services. | Every stage depended on everything, and a constructor didn't show its real inputs. | Each class's constructor lists what it uses (§3.4). |
-| The pipeline read stdin and wrote stdout itself. | A second frontend would mean editing the core. | `IOperator`; the core never uses `Console` (§4). |
-| herdr objects were created in 3 places, and herdr's status words sat in the turn logic. | Swapping herdr touched Agents, Pipeline and Cli. | `IAgentRuntime`, one adapter (§3.8.3). |
-| Callers changed the tasks.json objects directly, and JSON attributes sat on the domain classes. | Moving to Jira would break every file that touched a task. | `ITaskBoard` speaks domain types; the format lives in one adapter (§3.8.1). |
-| Scheduling read subtask states back from tasks.json. | A remote board would sit in the scheduler's hot path. | `RunState` is the truth; the board is a copy (§3.4). |
-| Resume state was spread over 8 places: board statuses, marker files, which files existed. | No single answer to "where does a resumed run continue?" | `RunState.Stage` (§5.9). |
-| Stages built handoff file names and compared first lines themselves. | Changing the handoff format touched every stage. | `IAgentTeam` with typed answers; handoff files only in `Core/Agents` (§3.5). |
-| Outcomes were `bool`, and the reason existed only as a log line. | The final message couldn't say why a task was blocked, and tests could only grep the log. | `Outcome` with a reason (§7). |
-| The commands held logic: picking the next task, ids, all of clean and doctor. | Any other frontend would have to copy it. | `TeamApi` holds every use case (§3.3). |
+| Every stage takes one bag of 7–10 services. | Every stage depends on everything, and a constructor doesn't show its real inputs. | Each class's constructor lists what it uses (§3.4). |
+| The pipeline reads stdin and writes stdout itself. | A second frontend means editing the core. | `IOperator`; the core never uses `Console` (§4). |
+| herdr objects are created wherever they're needed, and herdr's status words sit in the turn logic. | Swapping herdr touches the agents, the pipeline and the CLI. | `IAgentRuntime`, one adapter (§3.8.3). |
+| Callers change the tasks.json objects directly, and JSON attributes sit on the domain classes. | Moving to Jira breaks every file that touches a task. | `ITaskBoard` speaks domain types; the format lives in one adapter (§3.8.1). |
+| Scheduling reads subtask states back from tasks.json. | A remote board sits in the scheduler's hot path. | `RunState` is the truth; the board is a copy (§3.4). |
+| Resume state is spread over many places: board statuses, marker files, which files exist. | No single answer to "where does a resumed run continue?" | `RunState.Stage` (§5.9). |
+| Stages build handoff file names and compare first lines themselves. | Changing the handoff format touches every stage. | `IAgentTeam` with typed answers; handoff files only in `Core/Agents` (§3.5). |
+| Outcomes are `bool`, and the reason exists only as a log line. | The final message can't say why a task was blocked, and tests can only grep the log. | `Outcome` with a reason (§7). |
+| The commands hold logic: picking the next task, ids, all of clean and doctor. | Any other frontend has to copy it. | `TeamApi` holds every use case (§3.3). |
 
 ### 9.5 Modularity check: what a change touches
 

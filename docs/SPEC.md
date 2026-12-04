@@ -1,12 +1,12 @@
-# Agent Team v2: specification and build plan
+# Agent Team: specification and build plan
 
-> **Read this first.** This document is everything you need to build Agent Team v2 from scratch. You don't need, and won't have, the v1 program. Every behaviour, file format, message, external command and test that v1 had and v2 keeps is written down here, together with every change v2 makes on purpose.
+> **Read this first.** This document is everything you need to build Agent Team from scratch. Every behaviour, file format, message, external command and test is written down here.
 >
 > **Companion:** [ARCHITECTURE.md](ARCHITECTURE.md) is the structural design: the ports and adapters, the C# interface sketches, and diagrams of every flow. This document says **what** the program does; ARCHITECTURE.md says **how the code is organised**. Read both. Where they seem to disagree, raise it; don't guess.
 >
-> **Why it's shaped this way:** §19 gives the reason for every decision and names the rejected alternatives. §21 lists every change from v1 with its reason. [ARCHITECTURE.md §9](ARCHITECTURE.md#9-why-this-shape) compares the architectures that were considered.
+> **Why it's shaped this way:** §19 gives the reason for every decision and names the rejected alternatives. [ARCHITECTURE.md §9](ARCHITECTURE.md#9-why-this-shape) compares the architectures that were considered.
 >
-> **Status:** built · 2026-12-02 · Open questions were settled with the recommended answers (§19). The build added a few refinements, each recorded in §19 and, where a user would notice, §21.
+> **Status:** built · 2026-12-02 · Open questions were settled with the recommended answers (§19). The build added a few refinements, each recorded in §19.
 
 **Contents**
 
@@ -33,9 +33,8 @@
   - [17. Testing](#17-testing)
   - [18. Build plan](#18-build-plan)
   - [19. Decisions already taken](#19-decisions-already-taken)
-  - [20. Not in v2.0](#20-not-in-v20)
-  - [21. Changes from v1](#21-changes-from-v1)
-- Appendices: the files v2 ships, word for word
+  - [20. Not built yet](#20-not-built-yet)
+- Appendices: the files the tool ships, word for word
   - [A. Role files](#appendix-a-role-files)
   - [B. GUIDELINES.md](#appendix-b-guidelinesmd)
   - [C. config.sh](#appendix-c-configsh)
@@ -78,7 +77,7 @@ For each task:
 
 **Where you watch it.** Each task gets one herdr workspace, `team <task>`. Every agent runs in its own tab there, labelled with its name (`plan-t1`, `dev-t1-s1`, `qa-t1-s1`, `rev-t1`, …) and opened in that agent's worktree. You can watch any agent and answer it in its tab. The `team` command itself runs in a herdr pane at the repository root and prints timestamped progress.
 
-**What v2 is.** v1 was a working C# program with the same behaviour, built as one project with the logic tangled into the terminal and herdr. v2 rebuilds it with a **Ports & Adapters** structure (ARCHITECTURE.md), keeps every behaviour of v1 except a list of deliberate fixes (marked **[v2]** in this document), and is proven by v1's end-to-end self-test (Appendix F).
+**How it's built.** A C# program with a **Ports & Adapters** structure (ARCHITECTURE.md): the pipeline logic knows nothing about the terminal, herdr, git or GitHub, so each of them can be replaced or faked. An end-to-end self-test (Appendix F) runs the whole pipeline against a fake herdr and a fake gh.
 
 ## 2. Words used
 
@@ -106,7 +105,7 @@ For each task:
 **On the machine:** herdr (running), git, the .NET SDK 8 or newer, and optionally `gh` logged in (`gh auth login`) for pull requests.
 
 **Install, once per repository:**
-1. Copy the tool's folder into the repository root as `.team/`. (The v2 repository root *is* that folder: §15.)
+1. Copy the tool's folder into the repository root as `.team/`. (The tool's repository root *is* that folder: §15.)
 2. Edit `.team/config.sh`: set `TEST_CMD` and `SETUP_CMD` for the project, and choose which agent plays each role (Appendix C).
 3. Replace the examples in `.team/docs/GUIDELINES.md` with the project's real rules (Appendix B). The reviewer enforces them.
 4. Commit `.team/` (the tool, config, roles, guidelines). Don't commit `tasks.json`, `config.local.sh`, `io/` or `runs/`; the tool keeps them out of git itself (§6.6).
@@ -171,7 +170,7 @@ Padding cuts values that are longer than the width. Statuses are printed as writ
 ### 4.3 `team run [ID] [--yes|-y] [--all] [--skip-baseline]`
 Options can come in any order; any other argument starting with `-` is `ERROR: unknown option <x>`. A non-option argument is the task ID. Full behaviour in §7.
 
-### 4.4 `team answer ID [JOB] "text"` [v2]
+### 4.4 `team answer ID [JOB] "text"`
 Saves an answer for the agent that asked a question; the next `team run ID` hands it over (§7.10).
 - The last argument is the text; a middle argument, if present, is the job (`s2`, `fix1`, `s1m`, or `plan`).
 - Takes the task's lock (refused while the task runs).
@@ -180,9 +179,9 @@ Saves an answer for the agent that asked a question; the next `team run ID` hand
 
 ### 4.5 `team clean ID [--reset]`
 Closes every herdr workspace of the task, removes its worktrees, prunes git's worktree list, deletes the subtask branches. Keeps `team/<slug>` and the run folder (reports). Prints `removed worktree <path>` per worktree, then `kept branch team/<slug> and reports in <run folder>/reports/`.
-- `--reset` also deletes `team/<slug>` and the whole run folder, and sets the task back to `todo` with no subtasks, branch or PR. Prints `T1 reset to todo`. **[v2]** It warns when `team/<slug>` still exists on the remote: `origin still has team/t1. Close its PR if it has one, then: git push origin --delete team/t1`.
-- **[v2]** Takes the task's lock first: refused while the task is running (`T1 is already running in process 4242`).
-- **[v2]** Matches **exact names only**: worktree folders `<slug>` and `<slug>-s<number>`, branches `team/<slug>-s<number>` (and `team/<slug>` with `--reset`). Never a prefix match: cleaning `api` must not touch `api-v2`.
+- `--reset` also deletes `team/<slug>` and the whole run folder, and sets the task back to `todo` with no subtasks, branch or PR. Prints `T1 reset to todo`. It warns when `team/<slug>` still exists on the remote: `origin still has team/t1. Close its PR if it has one, then: git push origin --delete team/t1`.
+- Takes the task's lock first: refused while the task is running (`T1 is already running in process 4242`).
+- Matches **exact names only**: worktree folders `<slug>` and `<slug>-s<number>`, branches `team/<slug>-s<number>` (and `team/<slug>` with `--reset`). Never a prefix match: cleaning `api` must not touch `api-v2`.
 - Usage error: `ERROR: usage: team clean ID [--reset]`.
 
 ### 4.6 `team doctor`
@@ -190,13 +189,13 @@ Prints one line per check, `  {level padded to 5} {message}`, with level `ok`, `
 
 Checks, in order:
 1. `git` installed, `herdr` installed (FAIL each if not; if either FAILs, stop here).
-2. **[v2]** git identity (FAIL: `git has no user.name/user.email: agents and merges can't commit. Set them with: git config --global user.name "Your Name" and git config --global user.email you@example.com`). See §11.
+2. git identity (FAIL: `git has no user.name/user.email: agents and merges can't commit. Set them with: git config --global user.name "Your Name" and git config --global user.email you@example.com`). See §11.
 3. gh: not installed → `warn gh is not installed: PRs will not be opened`; not logged in → `warn gh is not logged in (gh auth login): PRs will not be opened`; else `ok gh is logged in`.
 4. Remote: missing → `warn no git remote 'origin': PRs will not be opened`.
 5. `TEST_CMD` empty → `warn TEST_CMD is empty in config.sh: there is no test gate`.
-6. **[v2]** Base branch behind its remote → `warn main is 3 commits behind origin/main: run git pull`.
-7. **[v2]** config.sh sets a key ending in `_TOKEN`, `_SECRET` or `_PASSWORD` → `FAIL config.sh sets JIRA_TOKEN: secrets belong in .team/config.local.sh or the environment (config.sh is committed)`.
-8. **[v2]** Keeps `io/`, `runs/`, `tasks.json`, `config.local.sh` out of git; if git tracks tasks.json anyway → `warn git tracks .team/tasks.json; it's a local board. Stop tracking it with: git rm --cached .team/tasks.json`.
+6. Base branch behind its remote → `warn main is 3 commits behind origin/main: run git pull`.
+7. config.sh sets a key ending in `_TOKEN`, `_SECRET` or `_PASSWORD` → `FAIL config.sh sets JIRA_TOKEN: secrets belong in .team/config.local.sh or the environment (config.sh is committed)`.
+8. Keeps `io/`, `runs/`, `tasks.json`, `config.local.sh` out of git; if git tracks tasks.json anyway → `warn git tracks .team/tasks.json; it's a local board. Stop tracking it with: git rm --cached .team/tasks.json`.
 9. herdr answers (`herdr agent list` succeeds), else `FAIL herdr does not answer — start herdr and run this from one of its panes` and stop. Else `ok herdr answers`.
 10. **Agent probes:** for each *distinct* (kind, args) pair among the four roles, numbered n = 1, 2, …:
     - prints `  ...   starting {kind} {args} — if it shows a prompt in herdr, answer it`
@@ -209,7 +208,7 @@ Doctor doesn't run `TEST_CMD` (the start checks of every new run do).
 
 ## 5. Settings
 
-### 5.1 Where settings come from [v2]
+### 5.1 Where settings come from
 Three layers; for each key the **last** one that sets it wins:
 1. `.team/config.sh`: the team's settings, plain bash, **committed**.
 2. `.team/config.local.sh`: optional, personal, **not committed** (kept out of git like tasks.json). Secrets and personal settings (`NOTIFY_CMD`, `NEEDS_YOU_MAX_MIN`) go here.
@@ -225,18 +224,18 @@ Defaults apply when a key is unset. Numbers that don't parse fall back to the de
 
 | Key | Default | Meaning |
 |---|---|---|
-| `BOARD` | `json` | Board adapter. `json` = `.team/tasks.json`. Unknown → `ERROR: unknown BOARD 'x' in config.sh`. **[v2]** |
-| `RUNTIME` | `herdr` | Agent runtime adapter. **[v2]** |
-| `CODE_HOST` | `github` | Where PRs are opened (gh). **[v2]** |
+| `BOARD` | `json` | Board adapter. `json` = `.team/tasks.json`. Unknown → `ERROR: unknown BOARD 'x' in config.sh`. |
+| `RUNTIME` | `herdr` | Agent runtime adapter. |
+| `CODE_HOST` | `github` | Where PRs are opened (gh). |
 | `BASE_BRANCH` | `""` | Branch tasks start from and PRs target. Empty = the branch checked out in the main checkout when the run starts. |
 | `SETUP_CMD` | `""` | Run once in every new worktree, e.g. `npm ci`. Empty = no setup. |
-| `SETUP_TIMEOUT_MIN` | `30` | Time limit for `SETUP_CMD`. **[v2]** |
+| `SETUP_TIMEOUT_MIN` | `30` | Time limit for `SETUP_CMD`. |
 | `TEST_CMD` | `""` | The tool runs this itself as the test gate, e.g. `npm test`. Empty = no gate and no baseline. |
-| `TEST_TIMEOUT_MIN` | `20` | Time limit for one `TEST_CMD` run. **[v2]** |
-| `SERIAL_TESTS` | `0` | `1` = the tool's own test runs take turns (one at a time across parallel subtasks). Agents still run tests in their turns in parallel; for a suite that can't run twice at once, set `MAX_PARALLEL=1`. **[v2]** |
+| `TEST_TIMEOUT_MIN` | `20` | Time limit for one `TEST_CMD` run. |
+| `SERIAL_TESTS` | `0` | `1` = the tool's own test runs take turns (one at a time across parallel subtasks). Agents still run tests in their turns in parallel; for a suite that can't run twice at once, set `MAX_PARALLEL=1`. |
 | `WORKTREE_ROOT` | `""` | Where worktrees go. Empty = `<parent of repo>/<repo folder name>-worktrees`. |
 | `GUIDELINES` | `AGENTS.md CLAUDE.md CONTRIBUTING.md` | Extra rule files (repo-relative, space-separated) every agent must read, if they exist. |
-| `ALLOW_TEAM_EDITS` | `0` | `1` = developers may commit changes under `.team/`. Only for a repository that develops this tool. **[v2]** |
+| `ALLOW_TEAM_EDITS` | `0` | `1` = developers may commit changes under `.team/`. Only for a repository that develops this tool. |
 | `PLANNER_KIND` / `PLANNER_ARGS` | `claude` / `""` | Agent kind (any kind herdr supports: claude, codex, pi, gemini, opencode, cursor, …) and its CLI arguments (split on spaces, no quoting). |
 | `DEV_KIND` / `DEV_ARGS` | `claude` / `""` | Developer. |
 | `QA_KIND` / `QA_ARGS` | `claude` / `""` | Tester. |
@@ -252,7 +251,7 @@ Defaults apply when a key is unset. Numbers that don't parse fall back to the de
 | `PR_DRAFT` | `0` | `1` = open it as a draft. |
 | `REMOTE` | `origin` | The git remote. |
 | `NOTIFY_CMD` | `""` | Called with one message argument when you're needed, e.g. `terminal-notifier -message`. |
-| `NEEDS_YOU_MAX_MIN` | `0` | herdr: longest wait for you at an agent's prompt; `0` = no limit. After it, the turn ends and only that job is blocked. For an unattended `--all` run, set e.g. `30`. **[v2]** |
+| `NEEDS_YOU_MAX_MIN` | `0` | herdr: longest wait for you at an agent's prompt; `0` = no limit. After it, the turn ends and only that job is blocked. For an unattended `--all` run, set e.g. `30`. |
 | `START_TIMEOUT_MS` | `60000` | herdr: how long `herdr agent start` waits for an agent to be ready. |
 | `BLOCK_POLL_S` | `15` | herdr: how often a blocked agent is checked again (seconds). The self-test sets 0. |
 
@@ -261,7 +260,7 @@ Defaults apply when a key is unset. Numbers that don't parse fall back to the de
 ### 6.1 In the user's repository
 ```
 <repo>/
-  .team/                    the tool (committed), = the v2 repository root (§15)
+  .team/                    the tool (committed), = the tool's repository root (§15)
     bin/team                launcher
     config.sh               team settings (committed)
     config.local.sh         optional, personal (NOT committed)
@@ -302,9 +301,9 @@ Defaults apply when a key is unset. Numbers that don't parse fall back to the de
 - `description` may be null; `priority` may be null (sorts last); `branch` and `pr` are written as `null` when unset.
 - **Unknown fields are kept** (at the root, on tasks, on subtasks), so users can add their own.
 - Written indented (2 spaces), with non-ASCII and quotes kept readable (no `\u` escaping), ending with a newline. Field order: `id, title, description, acceptance, priority, status, subtasks, branch, pr`, then unknown fields; subtasks: `id, title, depends_on, status`.
-- **Writes are atomic** (write `tasks.json.tmp.<pid>`, then move over the original) and **locked across processes** (an OS lock on `tasks.json.lock` next to it, held around every read-change-write; the lock can't be on tasks.json itself, which every write replaces). **[v2]**
+- **Writes are atomic** (write `tasks.json.tmp.<pid>`, then move over the original) and **locked across processes** (an OS lock on `tasks.json.lock` next to it, held around every read-change-write; the lock can't be on tasks.json itself, which every write replaces).
 - A missing file is an empty board. Unreadable JSON → `ERROR: cannot read <path>: <reason>`.
-- **[v2] Local, not committed.** The tool adds `.team/tasks.json` to `.git/info/exclude`. If git tracks it anyway, `team run` and `team doctor` warn with `git rm --cached .team/tasks.json`.
+- **Local, not committed.** The tool adds `.team/tasks.json` to `.git/info/exclude`. If git tracks it anyway, `team run` and `team doctor` warn with `git rm --cached .team/tasks.json`.
 - The board is a **copy** for people. The tool reads a task's text at the start of a run and afterwards only *writes* progress to it (§7.11).
 
 ### 6.3 plan.json (written by the planner)
@@ -329,7 +328,7 @@ Validation (`PlanValidator`, pure). Each failure is phrased as an instruction, b
 | not JSON | `The plan file is not valid JSON.` |
 | no subtasks, or a subtask without an id matching `^s[0-9]+$`, a title, a description (may be empty but present), or ≥1 acceptance criterion; or JSON of the wrong shape | `The plan does not match the schema (ids s1,s2..., title, description, non-empty acceptance, depends_on).` |
 | duplicate ids, or `depends_on` naming itself or an id not in the plan | `Subtask ids must be unique and depends_on may only name other subtasks in the plan.` |
-| **[v2]** a dependency cycle | `Subtasks s2 and s3 depend on each other: s2 → s3 → s2. Order them, or merge them into one subtask.` (list the cycle found) |
+| a dependency cycle | `Subtasks s2 and s3 depend on each other: s2 → s3 → s2. Order them, or merge them into one subtask.` (list the cycle found) |
 | more than `MAX_SUBTASKS` | `The plan has 7 subtasks; the limit is 5.` |
 
 `summary`, `files` and `depends_on` are optional (default empty). Parsing is lenient (snake_case keys). A subtask whose title starts with `BLOCKED:` means the planner needs answers first (§7.5).
@@ -343,11 +342,11 @@ Validation (`PlanValidator`, pure). Each failure is phrased as an instruction, b
 | `run.log` | Every log line of every attempt (appended), plus raw command output (git/herdr errors). |
 | `reports/` | Copies of every agent note and report (`s1-dev-r1.md`, `s1-qa-r1.md`, `review-r2.md`, …), `pr.md` (reviewer's PR text), `pr-body.md` (PR body without the title line), your answers. Always the newest copy, flat names. |
 | `logs/` | `setup-<worktree folder>.log`, `baseline.log`, `<agent>.start` (herdr start output). |
-| `attempts/<n>/` | **[v2]** Copies of `reports/` and `logs/` as they were when attempt n ended (taken at the start of attempt n+1). |
+| `attempts/<n>/` | Copies of `reports/` and `logs/` as they were when attempt n ended (taken at the start of attempt n+1). |
 | `panes/` | herdr adapter's own files: `task.cur` (current workspace id), `task.ws` (every workspace id opened, one per line), `<agent>.tab` (tab id per agent). The self-test reads `panes/task.cur`. |
-| `lock`, `lock.pid` | **[v2]** `lock`: the OS file lock, one process per task (§7.2). `lock.pid`: the holder's process id, for the message only (while one process holds `lock`, another can't even read it). |
+| `lock`, `lock.pid` | `lock`: the OS file lock, one process per task (§7.2). `lock.pid`: the holder's process id, for the message only (while one process holds `lock`, another can't even read it). |
 
-### 6.5 state.json [v2]
+### 6.5 state.json
 snake_case JSON, written atomically, one change at a time (§16). Example:
 ```json
 {
@@ -375,7 +374,9 @@ snake_case JSON, written atomically, one change at a time (§16). Example:
 - Unknown fields may be ignored. Nothing else reads this file; tests don't depend on its exact shape beyond this.
 
 ### 6.6 Kept out of git
-`team run` and `team doctor` add these lines (relative to the repository root) to `.git/info/exclude` in the **common** git dir, so they are ignored in every worktree without touching `.gitignore`: `.team/io/`, `.team/runs/`, `.team/tasks.json` **[v2]**, `.team/tasks.json.lock` **[v2]**, `.team/config.local.sh` **[v2]**. An entry already present isn't added twice. Paths that git tracks anyway are reported (warning with the `git rm --cached` command).
+`team run` and `team doctor` add these lines (relative to the repository root) to `.git/info/exclude` in the **common** git dir, so they are ignored in every worktree without touching `.gitignore`: `.team/io/`, `.team/runs/`, `.team/tasks.json`, `.team/tasks.json.lock`, `.team/config.local.sh`. An entry already present isn't added twice. Paths that git tracks anyway are reported (warning with the `git rm --cached` command).
+
+The tool's own `.gitignore` (§15), which arrives as `.team/.gitignore`, lists the same files, so they are ignored from the first `team add`, before any `team run`. It also re-includes `bin/` (`!/bin/`), so a repository whose `.gitignore` ignores `bin/` still commits `.team/bin/team`. Every pattern in it is anchored to `.team/`.
 
 ### 6.7 Handoff files in a worktree `.team/io/`
 All written and read by the Agents module only.
@@ -406,9 +407,9 @@ The self-test's fake agents depend on these names (Appendix F).
 | Subtask branch | `team/<slug>-<sid>` | `team/t1-s2` |
 | Task worktree | `<WORKTREE_ROOT>/<slug>` | `../repo-worktrees/t1` |
 | Subtask worktree | `<WORKTREE_ROOT>/<slug>-<sid>` | `../repo-worktrees/t1-s2` |
-| Belongs to task (clean) [v2] | branch `team/<slug>` or `team/<slug>-s<digits>`; folder `<slug>` or `<slug>-s<digits>` | `api-v2` doesn't belong to `api` |
+| Belongs to task (clean) | branch `team/<slug>` or `team/<slug>-s<digits>`; folder `<slug>` or `<slug>-s<digits>` | `api-v2` doesn't belong to `api` |
 | Agents | `plan-<slug>`, `dev-<slug>-<suffix>`, `qa-<slug>-<suffix>`, `rev-<slug>`; suffix = `<sid>` for a subtask and its merge fix, `fix` for review fixes | `dev-t1-s1`, `qa-t1-fix` |
-| herdr agent name [v2] | `<repo id>-<agent>`; repo id = `t` + first 4 lowercase hex chars of SHA-256 of the repository root path (as git prints it). Must match `[a-z][a-z0-9_-]{0,31}`; if longer than 32, shorten and append a short hash | `t3f2a-dev-t1-s1` |
+| herdr agent name | `<repo id>-<agent>`; repo id = `t` + first 4 lowercase hex chars of SHA-256 of the repository root path (as git prints it). Must match `[a-z][a-z0-9_-]{0,31}`; if longer than 32, shorten and append a short hash | `t3f2a-dev-t1-s1` |
 | Tab label, alerts, logs | the short agent name, never the prefix | `dev-t1-s1` |
 | herdr workspace label | `team <slug>` (doctor: `team doctor`) | `team t1` |
 | Log tag | `<slug>` for the run, `<slug>/<job>` for a job | `[t1/s1]` |
@@ -419,29 +420,29 @@ The self-test's fake agents depend on these names (Appendix F).
 ARCHITECTURE.md §5 draws each of these steps. The log lines in quotes are exact (§9).
 
 ### 7.1 Choosing tasks (`TeamApi.RunAsync`)
-1. **Tool check.** `herdr` and `git` must be on `PATH` (`ERROR: herdr is not installed`). **[v2]** git identity must be set (§11, same message as doctor, as an `ERROR`). If `HERDR_ENV` isn't `1`, print to stderr `team: warning: not inside a herdr pane (HERDR_ENV != 1); herdr must be running`.
+1. **Tool check.** `herdr` and `git` must be on `PATH` (`ERROR: herdr is not installed`). git identity must be set (§11, same message as doctor, as an `ERROR`). If `HERDR_ENV` isn't `1`, print to stderr `team: warning: not inside a herdr pane (HERDR_ENV != 1); herdr must be running`.
 2. **Keep files out of git** (§6.6), warning about tracked ones.
 3. **With an ID:** run that task. Not on the board → `ERROR: no task T9 on the board`.
-4. **Without an ID:** pick the next candidate: status `todo`, lowest priority first (null last, then board order), skipping **[v2]**:
+4. **Without an ID:** pick the next candidate: status `todo`, lowest priority first (null last, then board order), skipping:
    - a task whose run has started (its `state.json` exists), with the message `T1 shows todo on the board, but its run is at building. To start over: team clean T1 --reset`;
    - a task another process is running (`T1 is already running in process 4242`);
    - a task already run by this command.
    None left → `no todo tasks on the board`.
 5. **`--all`** repeats step 4 until none is left. It **stops early** when the reason is the repository's, not the task's: a start check failed for a repository reason (base behind or diverged, setup failed, tests fail on the base), or agents can't work (§7.6.4). It's documented as **for independent tasks**: each task starts from the base branch while the previous task's PR is still open, so a task never sees an earlier task's changes.
-6. **Exit code [v2]:** 1 if any task that ran ended `Blocked` or `Failed`, else 0.
+6. **Exit code:** 1 if any task that ran ended `Blocked` or `Failed`, else 0.
 7. After each task, print one summary line: `T1 done: PR https://…`, `T1 paused: the plan waits for your OK (team run T1 --yes)`, `T1 blocked: <reason>`, `T1 failed: <reason>`. (Never use the words `planning`, `wave:` or `review round` in a summary: the self-test greps for their absence.)
 
 ### 7.2 Opening the run
-1. **Lock [v2].** Open `runs/<slug>/lock` exclusively (an OS lock that the OS releases when the process ends, even on a crash). Held until the run ends. Busy → `TaskBusy`: with `--all` the task is skipped, otherwise `ERROR: T1 is already running in process 4242`.
-2. **Load `state.json`.** None → a **new run** (attempt 1). Present → a **resumed run**: attempt + 1, and first copy `reports/` and `logs/` to `attempts/<previous attempt>/` **[v2]**.
-3. **The board disagrees [v2]** (its status isn't the copy `RunState` would produce): `RunState` decides. Rewrite the board copy and say `T1 showed todo on the board; set back to pr_open. To start over: team clean T1 --reset`.
+1. **Lock.** Open `runs/<slug>/lock` exclusively (an OS lock that the OS releases when the process ends, even on a crash). Held until the run ends. Busy → `TaskBusy`: with `--all` the task is skipped, otherwise `ERROR: T1 is already running in process 4242`.
+2. **Load `state.json`.** None → a **new run** (attempt 1). Present → a **resumed run**: attempt + 1, and first copy `reports/` and `logs/` to `attempts/<previous attempt>/`.
+3. **The board disagrees** (its status isn't the copy `RunState` would produce): `RunState` decides. Rewrite the board copy and say `T1 showed todo on the board; set back to pr_open. To start over: team clean T1 --reset`.
 4. **Done** → print `T1 already has a PR: <url>   (start over with: team clean T1 --reset)`, outcome `Done`, exit 0.
-5. **Resumed, but `team/<slug>` is gone [v2]** → `Blocked("branch team/t1 is gone; team clean T1 --reset to start over")`.
+5. **Resumed, but `team/<slug>` is gone** → `Blocked("branch team/t1 is gone; team clean T1 --reset to start over")`.
 6. **Publishing** → log `T1 is already approved — retrying the push and PR only`, go to §7.8 only.
 7. Otherwise log `=== T1: <title>  (base main → branch team/t1) ===` and continue at the stage `RunState` records. Every stage skips what `RunState` already records as finished.
 8. **Before the first developer turn of a resumed attempt**, every subtask that isn't `merged` is set back to `todo` (so blocked and interrupted subtasks are retried; merged ones are kept).
 
-### 7.3 Start checks (new runs only) [v2]
+### 7.3 Start checks (new runs only)
 Before any agent works:
 1. **Base branch:** `BASE_BRANCH`, else the branch checked out in the main checkout. A detached HEAD → `Blocked("the repository is on a detached HEAD; set BASE_BRANCH in .team/config.sh")`.
 2. **Is the base current?** Fetch the base branch from `REMOTE` and compare local with `REMOTE/base` (§11). **Never pull.**
@@ -468,20 +469,20 @@ Before any agent works:
 Needed when `APPROVE_PLAN=1`, `--yes` wasn't given and the plan wasn't approved before (`RunState.plan_approved`).
 - **No terminal** (stdin redirected): outcome `Paused`; log `stopped for plan review. Edit .team/runs/t1/plan.json if you like, then: team run T1 --yes`; board `planned`; exit 0.
 - **Terminal:** ask `Start the developers on this plan? [y/N] `; `y`, `Y` or `yes` approves; anything else is the same `Paused`.
-- **[v2] On approval** (or when not needed): read `plan.json` again through the run store and validate it. A broken edit → `Blocked("plan.json is not valid: <validator sentence> Fix it, then: team run T1 --yes")`; the file isn't touched and the planner isn't called. A valid edit replaces the subtask list if no subtask has started.
-- Then `plan_approved = true`, stage `building`, board `in_progress`, and **[v2]** the planner agent is closed.
+- **On approval** (or when not needed): read `plan.json` again through the run store and validate it. A broken edit → `Blocked("plan.json is not valid: <validator sentence> Fix it, then: team run T1 --yes")`; the file isn't touched and the planner isn't called. A valid edit replaces the subtask list if no subtask has started.
+- Then `plan_approved = true`, stage `building`, board `in_progress`, and the planner agent is closed.
 
 ### 7.6 Build
 Loop:
 1. `pending` = subtasks not `merged`. None → stage done.
 2. `ready` = subtasks with status `todo` whose `depends_on` are all `merged`, in plan order. None ready while some are pending → alert `T1 cannot continue: subtasks <ids> are blocked or wait on blocked work` → `Blocked`.
 3. The wave is the first `MAX_PARALLEL` of `ready`. Log `wave: s1 s2`.
-4. **Prepare** each: ensure worktree `<root>/<slug>-<sid>` on `team/<slug>-<sid>` from `team/<slug>`. **[v2]** A worktree that exists but isn't recorded as set up is removed and made again. Run `SETUP_CMD` (log `setup in t1-s1: <cmd>`; `logs/setup-t1-s1.log`); when it passes, record `set_up` for the subtask. Setup failure → log `!! setup failed, see <log>`, remove the worktree (keep the branch), subtask `blocked`.
-5. **Run** a Dev ⇄ QA loop (§7.6.1) for each prepared subtask, **in parallel**. **[v2]** An unexpected exception inside one loop blocks only that subtask (`unexpected error, see run.log`, stack trace in run.log); Ctrl+C is never caught this way.
+4. **Prepare** each: ensure worktree `<root>/<slug>-<sid>` on `team/<slug>-<sid>` from `team/<slug>`. A worktree that exists but isn't recorded as set up is removed and made again. Run `SETUP_CMD` (log `setup in t1-s1: <cmd>`; `logs/setup-t1-s1.log`); when it passes, record `set_up` for the subtask. Setup failure → log `!! setup failed, see <log>`, remove the worktree (keep the branch), subtask `blocked`.
+5. **Run** a Dev ⇄ QA loop (§7.6.1) for each prepared subtask, **in parallel**. An unexpected exception inside one loop blocks only that subtask (`unexpected error, see run.log`, stack trace in run.log); Ctrl+C is never caught this way.
 6. **Merge** passed subtasks **one at a time, in plan order**, in the task worktree: `Merge <sid>: <title>` (§11).
-   - `Merged` → log `merged into team/t1`, status `merged`. **[v2]** Close its developer and QA agents and remove its worktree (keep its branch until clean).
+   - `Merged` → log `merged into team/t1`, status `merged`. Close its developer and QA agents and remove its worktree (keep its branch until clean).
    - `Conflict` (the merge is aborted) → log `merge conflict with team/t1 → back to dev` → merge-fix job `<sid>m` (§7.6.2) → if it passes, merge again → `merged`, else `blocked`.
-   - **[v2]** `Failed` (not a conflict, e.g. an uncommitted edit in the task worktree) → `blocked` with git's message. No developer is sent.
+   - `Failed` (not a conflict, e.g. an uncommitted edit in the task worktree) → `blocked` with git's message. No developer is sent.
 7. Back to 1. A failed subtask doesn't stop its siblings; anything depending on it never becomes ready, so the loop ends at step 2.
 
 #### 7.6.1 The Dev ⇄ QA loop (one job)
@@ -490,7 +491,7 @@ Start the developer agent if needed. For round = 1 … `MAX_QA_ROUNDS`:
    - `Blocked(reason)` → alert `dev-t1-s1 is blocked: <first 5 lines after the status line, joined>` → job blocked (answerable, §7.10).
    - `Failed` → job blocked.
    - `Silent` → counted (§7.6.4); job blocked unless the run stops.
-   - `Done` or **[v2]** `NoChange(reason)` → continue.
+   - `Done` or `NoChange(reason)` → continue.
 2. **Test gate:** run `TEST_CMD` in the job's worktree (limit `TEST_TIMEOUT_MIN`; with `SERIAL_TESTS=1` one gate at a time). Then restore the worktree to its current commit (throw away test leftovers). Failure or timeout → log `test gate FAILED → back to dev`; feedback = the test output; next round. No `TEST_CMD` → passes.
 3. Status `qa`. Start the QA agent if needed. **QA turn.** Log `QA round <n> → qa-t1-s1`.
    - `Pass` → log `QA PASS (round <n>)` → job passed.
@@ -498,7 +499,7 @@ Start the developer agent if needed. For round = 1 … `MAX_QA_ROUNDS`:
    - `Failed`/`Silent` → job blocked (silent counted).
 4. After the last round: alert `<job> did not pass after <MAX_QA_ROUNDS> dev/QA rounds — reports are in .team/runs/t1/reports/` → job blocked.
 
-**Resuming safely [v2]:** if the job was in its QA step when the run stopped, uncommitted leftovers in the worktree are thrown away before the next developer turn. A developer's own unfinished work (status `dev`) is never thrown away.
+**Resuming safely:** if the job was in its QA step when the run stopped, uncommitted leftovers in the worktree are thrown away before the next developer turn. A developer's own unfinished work (status `dev`) is never thrown away.
 
 #### 7.6.2 The three kinds of job
 | Job | Name | Worktree | Diff base | Must contain | Agents |
@@ -507,10 +508,10 @@ Start the developer agent if needed. For round = 1 … `MAX_QA_ROUNDS`:
 | Merge fix | `s1m` | `t1-s1` | `team/t1` | `team/t1` | `dev-t1-s1`, `qa-t1-s1` |
 | Review fix | `fix0`, `fix1`, … | task worktree | its HEAD when the fix starts | – | `dev-t1-fix`, `qa-t1-fix` |
 
-#### 7.6.3 NO_CHANGE [v2]
+#### 7.6.3 NO_CHANGE
 A developer may answer `STATUS: NO_CHANGE` with a reason when the work is already there. Its turn check skips "new commits"; the test gate and QA still run; QA's assignment and the next review round's assignment include the reason. Not allowed in a merge fix (nudge: `A merge fix must merge team/t1: NO_CHANGE is not an answer here.`). Disagreeing with QA or the reviewer stays `STATUS: BLOCKED`.
 
-#### 7.6.4 Agents that can't work [v2]
+#### 7.6.4 Agents that can't work
 A turn that produced **nothing at all** after every nudge (no answer file, HEAD unchanged, `git status` unchanged) is `Silent`, not `Failed`. The run counts silent turns across all agents; any turn that produces something resets the count. When **two different agents in a row** are silent, the run ends `Failed("agents aren't producing anything: usage limit or login? Check an agent's tab, then run team run T1 again")`: the rest of the wave is cancelled, passed loops are still merged, the silent subtasks keep their state (not blocked), `--all` stops, and running again continues. Loops run in parallel, so the first silent agent's job may already have ended blocked before the second one was silent: when the run stops, every subtask blocked by a turn of that silent streak is set back to `todo`.
 
 ### 7.7 Review
@@ -518,9 +519,9 @@ A turn that produced **nothing at all** after every nudge (no answer file, HEAD 
 2. **Integration gate:** `TEST_CMD` in the task worktree, then restore. Failure → log `tests fail on the merged branch → fix round` → job `fix0` with the integration-failure spec (§8.6) → if it doesn't pass → `Blocked`.
 3. Start the reviewer `rev-t1` (task worktree). For round = 1 … `MAX_REVIEW_ROUNDS`:
    - Delete old `io/review-r<n>.md` and `io/pr.md`; write the assignment; log `review round <n> → rev-t1`; run the turn (check: verdict line, and `pr.md` when approving). Save the report to `reports/`. Restore the worktree (read-only role).
-   - `Approve` → copy `pr.md` to `reports/pr.md`; save the PR text in `RunState`; log `reviewer APPROVED`; stage `publishing`; board `approved`; **[v2]** close the reviewer and the fix agents.
+   - `Approve` → copy `pr.md` to `reports/pr.md`; save the PR text in `RunState`; log `reviewer APPROVED`; stage `publishing`; board `approved`; close the reviewer and the fix agents.
    - `Changes`, rounds left → log `reviewer asked for changes → fix round <n>` → job `fix<n>` (spec: the review report) → if it doesn't pass → `Blocked`; else next round.
-   - `Changes` on the **last** round **[v2]** → alert `T1 was not approved after <n> review rounds — see .team/runs/t1/reports/` → `Blocked`, **no fix is started**.
+   - `Changes` on the **last** round → alert `T1 was not approved after <n> review rounds — see .team/runs/t1/reports/` → `Blocked`, **no fix is started**.
 4. A resumed run in `reviewing` reruns the integration gate and starts at review round 1.
 
 ### 7.8 Publish
@@ -530,7 +531,7 @@ A turn that produced **nothing at all** after every nudge (no answer file, HEAD 
    - `gh is not installed — branch team/t1 is ready, not pushed`
 2. **Push** `team/<slug>` to `REMOTE` (§11), from the main checkout (works after `team clean`). Failure → log `!! git push failed (see <run.log>)` → `Failed`.
 3. **PR text:** title = the first line of `reports/pr.md` (first non-blank line, decoration stripped, leading `#` and spaces removed); empty → `T1: <task title>`. Body = every line after the first, saved to `reports/pr-body.md`.
-4. **Open or reuse the PR** (§12): base = base branch, head = `team/<slug>`, title, body, `--draft` if `PR_DRAFT=1`. **[v2]** An open PR for the branch is reused. Failure → log `!! gh pr create failed (see <run.log>) — the branch is pushed` → `Failed`.
+4. **Open or reuse the PR** (§12): base = base branch, head = `team/<slug>`, title, body, `--draft` if `PR_DRAFT=1`. An open PR for the branch is reused. Failure → log `!! gh pr create failed (see <run.log>) — the branch is pushed` → `Failed`.
 5. On `Failed`: board stays `approved`; log `fix the problem, then run: team run T1   (only the push and PR are retried)`.
 6. Success → log `PR opened: <url>`; stage `done`; board `pr_open` and `pr`.
 7. Finally log `=== T1 finished. Reports: .team/runs/t1/reports/   Clean up with: team clean T1 ===`.
@@ -543,13 +544,13 @@ A turn that produced **nothing at all** after every nudge (no answer file, HEAD 
 | `Blocked(reason)` | can't go on until you fix or answer something | `blocked` (start-check stops: stays `todo`) | 1 |
 | `Failed(reason)` | an outside step failed; running again retries it (push, PR, agents that can't work) | unchanged | 1 |
 
-### 7.10 Answers [v2]
+### 7.10 Answers
 - Every blocked message that asks you something ends with the exact command, e.g. `Answer with: team answer T1 "…", then team run T1`.
 - `team answer` saves `{job, text, saved_at, delivered:false}` in `RunState`, appends a line to run.log, and saves the text to `reports/answer-<job>-<n>.md`.
 - The next turn of that job's developer (or the planner) includes, right after the work item line: `Your question was answered: <text>` (planner: `Your questions were answered: <text>`). Then the answer is marked delivered. It reaches the agent even if its session was closed, because it's in the assignment.
 
 ### 7.11 Board copy
-After every change, `RunState` is copied to the board: status from the stage (`planning`, `planned`, `in_progress`, `review`, `approved`, `pr_open`; `blocked` when the blocked flag is set), `branch`, `pr`, and the subtask list (`id`, `title`, `depends_on`, `status`). **[v2]** A failed board write is retried a few times, then becomes a warning; the run goes on and the next save repairs it. A failed `state.json` write stops the run.
+After every change, `RunState` is copied to the board: status from the stage (`planning`, `planned`, `in_progress`, `review`, `approved`, `pr_open`; `blocked` when the blocked flag is set), `branch`, `pr`, and the subtask list (`id`, `title`, `depends_on`, `status`). A failed board write is retried a few times, then becomes a warning; the run goes on and the next save repairs it. A failed `state.json` write stops the run.
 
 ## 8. Agent turns
 
@@ -571,20 +572,20 @@ The first **non-blank** line of the file, with leading `#`, `*`, `>` and whitesp
 ### 8.4 Turn checks (each returns null = done, or the nudge sentence)
 **Developer** (note `.team/io/<job>-dev-r<n>.md`):
 1. Note missing/empty → `The handoff note .team/io/s1-dev-r1.md does not exist.`
-2. First line not `STATUS: DONE`, `STATUS: NO_CHANGE` **[v2]** or `STATUS: BLOCKED` → `The first line of .team/io/s1-dev-r1.md must be exactly 'STATUS: DONE', 'STATUS: NO_CHANGE' or 'STATUS: BLOCKED'.`
+2. First line not `STATUS: DONE`, `STATUS: NO_CHANGE` or `STATUS: BLOCKED` → `The first line of .team/io/s1-dev-r1.md must be exactly 'STATUS: DONE', 'STATUS: NO_CHANGE' or 'STATUS: BLOCKED'.`
 3. `BLOCKED` → done (a valid answer).
 4. Uncommitted changes → `The working tree has uncommitted changes (<first 5 paths, space-separated> ). Commit what belongs to the work; delete or gitignore the rest.`
-5. **[v2]** Not on its branch → `You are no longer on branch team/t1-s1. Switch back to it (git switch team/t1-s1) and commit your work there.`
+5. Not on its branch → `You are no longer on branch team/t1-s1. Switch back to it (git switch team/t1-s1) and commit your work there.`
 6. `DONE` only: round 1: no commits since the diff base → `There are no commits for this work yet.`; later rounds: HEAD unchanged since the round started → `There is no new commit since the last round.`
 7. Must-contain ref not merged → `Branch team/t1 is not merged into this branch yet.`
-8. **[v2]** New commits touch `.team/` (unless `ALLOW_TEAM_EDITS=1`) → `Your commits change .team/<file>: those are the team's own files. Undo that change in a new commit.`
-9. **[v2]** `NO_CHANGE` in a merge fix → see §7.6.3.
+8. New commits touch `.team/` (unless `ALLOW_TEAM_EDITS=1`) → `Your commits change .team/<file>: those are the team's own files. Undo that change in a new commit.`
+9. `NO_CHANGE` in a merge fix → see §7.6.3.
 
 **QA / Reviewer** (report): missing → `The report <name> does not exist.`; first line not the two verdicts → `The first line of <name> must be exactly 'VERDICT: PASS' or 'VERDICT: FAIL'.` (reviewer: `APPROVE`/`CHANGES`); reviewer approved without `pr.md` → `You approved but did not write pr.md.`
 
 **Planner:** the plan validator (§6.3).
 
-**Read-only roles [v2]** (planner, QA, reviewer) also: still on the branch at the commit noted before the turn. If not, the worktree is put back at that commit and the nudge is `You are read-only: your commit was undone. Write what should change in your report instead.` After every read-only turn, uncommitted leftovers are thrown away (log `<agent> left changes in the worktree — discarded` when there were any).
+**Read-only roles** (planner, QA, reviewer) also: still on the branch at the commit noted before the turn. If not, the worktree is put back at that commit and the nudge is `You are read-only: your commit was undone. Write what should change in your report instead.` After every read-only turn, uncommitted leftovers are thrown away (log `<agent> left changes in the worktree — discarded` when there were any).
 
 **Doctor:** `The file doctor-<n>.txt does not exist.`
 
@@ -613,7 +614,7 @@ You are in a git worktree on branch {branch}. Your work is compared against {dif
 When you are finished, write your handoff note to: .team/io/{job}-dev-r{n}.md
 ```
 - Work item: subtask → `.team/io/s1-spec.md`; merge fix → `.team/io/s1m-spec.md`; integration fix → `.team/io/fix0-spec.md`; review fix → `.team/io/review-r1.md (fix every item under Blocking)`.
-- Feedback: test failure → `.team/io/s1-gate-r1.log (the output of '{TEST_CMD}', which failed)`; **[v2]** timeout → `.team/io/s1-gate-r1.log (the output of '{TEST_CMD}', which was stopped after {TEST_TIMEOUT_MIN} minutes: look for a hang or an endless loop)`; QA failure → `.team/io/s1-qa-r1.md (the tester's bug report)`. The gate log file is written when the feedback is handed over; its name uses the round whose test failed.
+- Feedback: test failure → `.team/io/s1-gate-r1.log (the output of '{TEST_CMD}', which failed)`; timeout → `.team/io/s1-gate-r1.log (the output of '{TEST_CMD}', which was stopped after {TEST_TIMEOUT_MIN} minutes: look for a hang or an endless loop)`; QA failure → `.team/io/s1-qa-r1.md (the tester's bug report)`. The gate log file is written when the feedback is handed over; its name uses the round whose test failed.
 
 **QA** (`<job>-qa-r<n>-task.md`):
 ```
@@ -661,7 +662,7 @@ The output of `{TEST_CMD}` on branch team/{slug} is in .team/io/int-gate.log. Ma
 
 **Format.** `[HH:mm:ss] [tag] message` to the terminal and to `run.log` (tag `t1` or `t1/s1`). Raw command output (git, herdr stderr) goes to run.log only. Lines are written one at a time, even from parallel loops.
 
-**Alerts.** `[HH:mm:ss] [tag] !! NEEDS YOU: <message>`, the terminal bell (`\a`, only when interactive), and `NOTIFY_CMD` called as `bash -c '<NOTIFY_CMD> "$1"' notify '<message>'`. **[v2]** Alerts raised while waiting on an agent go through the core, so they're always in run.log.
+**Alerts.** `[HH:mm:ss] [tag] !! NEEDS YOU: <message>`, the terminal bell (`\a`, only when interactive), and `NOTIFY_CMD` called as `bash -c '<NOTIFY_CMD> "$1"' notify '<message>'`. Alerts raised while waiting on an agent go through the core, so they're always in run.log.
 
 **Lines the self-test greps for** (keep them exactly): `wave: s1 s2`, `wave: s3`, `QA FAIL (round 1)`, `QA PASS` (as `[t1/s3] QA PASS (round 1)`), `uncommitted changes`, `NEEDS YOU: qa-t1-s2`, `merge conflict`, `reviewer asked for changes`, `test gate FAILED`, `plan-t1 stopped early`, `did not pass after 3 dev/QA rounds`, `already has a PR`, `planning →` (absent on resume), `took a file assignment` (doctor), `status field was not recognised` (doctor), `all good` (doctor).
 
@@ -689,7 +690,7 @@ herdr answers every CLI call with JSON on stdout; errors are JSON on stderr: `{"
 | Workspace for a task | `herdr workspace create --cwd <task worktree> --label "team <slug>" --no-focus` | `result.workspace.workspace_id` |
 | Tab for an agent | `herdr tab create --workspace <ws> --cwd <agent's worktree> --label <short agent name> --no-focus` | `result.root_pane.pane_id`, `result.tab.tab_id` |
 | Close a workspace | `herdr workspace close <ws>` | – |
-| Close one agent's tab [v2] | `herdr tab close <tab id>` (herdr 0.9.5 lists `tab close`; confirm its argument form against herdr's docs) | – (best effort) |
+| Close one agent's tab | `herdr tab close <tab id>` (herdr 0.9.5 lists `tab close`; confirm its argument form against herdr's docs) | – (best effort) |
 | Is the agent running? | `herdr agent get <name>` | exit code; status as for wait |
 | Start an agent | `herdr agent start <name> --kind <kind> --pane <pane> --timeout <START_TIMEOUT_MS>` plus `-- <args…>` **only when args are set** | exit code; stderr saved to `logs/<agent>.start` |
 | Send a prompt | `herdr agent prompt <name> "<message>" --wait --until idle --until done --until blocked --timeout 120000` | exit code; stderr containing `agent_blocked` |
@@ -702,21 +703,21 @@ herdr answers every CLI call with JSON on stdout; errors are JSON on stderr: `{"
 **Starting an agent (`EnsureStarted`).** If `agent get` succeeds, it's running. Otherwise open a tab (failure → `!! could not open a herdr tab for <agent>`), remember its tab id in `panes/<agent>.tab`, and start the agent. If start fails but `agent get` now succeeds, the agent sits on a startup screen: alert, then settle up to 15 minutes; ready → started. Otherwise log `!! <agent> (<kind>) did not start: …` and fail.
 
 **Sending (`Send`).**
-1. **[v2] Never type into a busy agent:** if `agent get` says `working`, settle first.
+1. **Never type into a busy agent:** if `agent get` says `working`, settle first.
 2. `agent prompt … --wait …`. If it fails with `agent_blocked` in stderr: alert (blocked when a prompt is sent), then `agent wait --until idle --until done --until working --timeout 900000`; not reached → `StayedBlocked`; else send again.
 3. **Settle** (wait until the agent is ready for input, gone, or out of time; limit = `TURN_TIMEOUT_MIN`):
    - loop: `agent wait <name> --until idle --until done --until blocked --until unknown --timeout 60000`
    - `idle`/`done` → ready.
    - unrecognised reply → ready (let the file checks decide); log the "could not read the agent status" line once per run and remember it for doctor.
-   - `blocked` → alert once per blocked spell; push the deadline back by `BLOCK_POLL_S` and sleep that long (time blocked doesn't count). **[v2]** Total blocked time beyond `NEEDS_YOU_MAX_MIN` (when > 0) → `StayedBlocked`.
+   - `blocked` → alert once per blocked spell; push the deadline back by `BLOCK_POLL_S` and sleep that long (time blocked doesn't count). Total blocked time beyond `NEEDS_YOU_MAX_MIN` (when > 0) → `StayedBlocked`.
    - `unknown` → after 3 in a row, ready; else sleep `BLOCK_POLL_S`.
    - anything else (no reply, `working`, other): if `agent get` fails → `Gone`; else reset the blocked/unknown counters and sleep 1 s.
    - past the deadline → `TimedOut`.
 4. Result: `Stopped`, `TimedOut`, `Gone` or `StayedBlocked`. A timed-out turn still runs the check once: if the files say done, it's done.
 
-**[v2] Alerts.** The adapter never prints. It calls the core's watcher (`NeedsYouAsync(agent, why)`, `Answered(agent, waited)`), and the core alerts you and writes run.log.
+**Alerts.** The adapter never prints. It calls the core's watcher (`NeedsYouAsync(agent, why)`, `Answered(agent, waited)`), and the core alerts you and writes run.log.
 
-**[v2] Closing.** `CloseAsync(agent)` closes the agent's tab (best effort; a failure is a log line, never an error). `CloseGroupAsync(task)` closes the task's workspaces.
+**Closing.** `CloseAsync(agent)` closes the agent's tab (best effort; a failure is a log line, never an error). `CloseGroupAsync(task)` closes the task's workspaces.
 
 ## 11. git
 
@@ -728,36 +729,36 @@ All commands run as `git -C <dir> …`. The repository is `git rev-parse --show-
 | HEAD commit | `rev-parse HEAD` |
 | Remote exists | `remote get-url <REMOTE>` |
 | Exclude files | append to `<rev-parse --git-common-dir>/info/exclude` (create `info/` if needed) |
-| Is a path tracked [v2] | `ls-files --error-unmatch <path>` |
+| Is a path tracked | `ls-files --error-unmatch <path>` |
 | Local branch exists | `show-ref --verify -q refs/heads/<branch>` |
-| Branch on the remote [v2] | `ls-remote --heads <REMOTE> refs/heads/<branch>` (failure = unknown: don't stop) |
-| Is the base current [v2] | `fetch -q <REMOTE> <base>`; then `rev-list --left-right --count <base>...<REMOTE>/<base>` → ahead/behind |
-| Identity [v2] | `var GIT_AUTHOR_IDENT` and `var GIT_COMMITTER_IDENT` both succeed. (Tested: these fail exactly when `git commit` would fail with "Please tell me who you are", and they honour `user.name`/`user.email` as well as `GIT_AUTHOR_*`/`GIT_COMMITTER_*` variables. They write nothing.) |
+| Branch on the remote | `ls-remote --heads <REMOTE> refs/heads/<branch>` (failure = unknown: don't stop) |
+| Is the base current | `fetch -q <REMOTE> <base>`; then `rev-list --left-right --count <base>...<REMOTE>/<base>` → ahead/behind |
+| Identity | `var GIT_AUTHOR_IDENT` and `var GIT_COMMITTER_IDENT` both succeed. (Tested: these fail exactly when `git commit` would fail with "Please tell me who you are", and they honour `user.name`/`user.email` as well as `GIT_AUTHOR_*`/`GIT_COMMITTER_*` variables. They write nothing.) |
 | Add worktree | existing branch: `worktree add -q <path> <branch>`; new: `worktree add -q -b <branch> <path> <start point>` (create the parent folder first) |
 | Remove worktree | `worktree remove --force <path>`; then `worktree prune` |
 | Delete branch | `branch -q -D <branch>` (only exact names, §6.8) |
 | Uncommitted paths | `status --porcelain` (path = line from column 4) |
 | Commits since | `rev-list --count <base>..HEAD` |
-| Files the new commits touch [v2] | `diff --name-only <base>...HEAD` |
+| Files the new commits touch | `diff --name-only <base>...HEAD` |
 | Contains | `merge-base --is-ancestor <ref> HEAD` |
 | Merge | `merge --no-ff -q -m "<message>" <branch>` (in the task worktree) |
-| Conflict or other failure [v2] | after a failed merge: `rev-parse -q --verify MERGE_HEAD` succeeds and `diff --name-only --diff-filter=U` lists files → `Conflict(files)`; otherwise `Failed(stderr)`. Either way `merge --abort` if a merge is in progress. |
-| Unfinished merge [v2] | when a worktree is opened and `MERGE_HEAD` exists → `merge --abort` |
-| Restore [v2] | if not on its branch: `checkout -q -f <branch>`; then `reset -q --hard <commit>`; then `clean -fdq` (ignored files, such as `.team/io/`, stay) |
-| On its branch [v2] | `symbolic-ref -q --short HEAD` equals the branch |
+| Conflict or other failure | after a failed merge: `rev-parse -q --verify MERGE_HEAD` succeeds and `diff --name-only --diff-filter=U` lists files → `Conflict(files)`; otherwise `Failed(stderr)`. Either way `merge --abort` if a merge is in progress. |
+| Unfinished merge | when a worktree is opened and `MERGE_HEAD` exists → `merge --abort` |
+| Restore | if not on its branch: `checkout -q -f <branch>`; then `reset -q --hard <commit>`; then `clean -fdq` (ignored files, such as `.team/io/`, stay) |
+| On its branch | `symbolic-ref -q --short HEAD` equals the branch |
 | Push | `push -q -u <REMOTE> <branch>` from the main checkout |
 
 ## 12. gh (GitHub CLI)
 
 - Installed: `gh` on `PATH`. Logged in: `gh auth status` succeeds.
 - Open: `gh pr create --base <base> --head team/<slug> --title "<title>" --body-file <file> [--draft]`, run in the main checkout. The URL is the **last line** of stdout.
-- **[v2] Reuse:** if create fails with "already exists" in its stderr, `gh pr view team/<slug> --json url --jq .url` gives the open PR's URL. Creating first keeps the self-test's fake gh unchanged.
+- **Reuse:** if create fails with "already exists" in its stderr, `gh pr view team/<slug> --json url --jq .url` gives the open PR's URL. Creating first means the self-test's fake gh only needs to answer `pr create`.
 
 ## 13. Running TEST_CMD and SETUP_CMD
 
 - Run as `bash -c '<cmd>'` in the given directory, stdout and stderr together, returned as text (the caller saves it where needed).
-- **[v2]** Environment: `CI=true` added (most test runners skip watch mode); stdin closed.
-- **[v2]** Time limit (passed by the caller). On the limit or Ctrl+C, kill the whole process tree and end the output with `stopped after 20 min (TEST_TIMEOUT_MIN)`. Result: `Passed`, `Failed` or `TimedOut`, plus output and duration. A process that detaches itself (a daemon, a container) survives the kill; that's a documented limit.
+- Environment: `CI=true` added (most test runners skip watch mode); stdin closed.
+- Time limit (passed by the caller). On the limit or Ctrl+C, kill the whole process tree and end the output with `stopped after 20 min (TEST_TIMEOUT_MIN)`. Result: `Passed`, `Failed` or `TimedOut`, plus output and duration. A process that detaches itself (a daemon, a container) survives the kill; that's a documented limit.
 - No `TEST_CMD` → the gate passes without running anything. No `SETUP_CMD` → setup passes.
 
 ---
@@ -782,16 +783,17 @@ All commands run as `git -C <dir> …`. The repository is `git rev-parse --show-
 
 ## 15. Code layout
 
-The v2 repository root **is** the folder users copy into their repository as `.team/`:
+The tool's repository root **is** the folder users copy into their repository as `.team/`:
 ```
-<v2 root>/                            = .team/ in a user's repository
+<root>/                               = .team/ in a user's repository
+├── .gitignore                        local files (§6.6), build output, editor files; keeps bin/
 ├── bin/team                          launcher (Appendix E)
 ├── config.sh                         Appendix C
 ├── roles/                            planner.md · dev.md · qa.md · reviewer.md (Appendix A)
 ├── AGENTS.md                         for whoever works on the tool: where things are, build and test, rules
 ├── docs/
 │   ├── GUIDELINES.md                 the rules every agent reads (Appendix B)
-│   ├── README.md                     for users: Part I of this document, plus "Upgrading from v1" (§21)
+│   ├── README.md                     for users: Part I of this document
 │   ├── SPEC.md · ARCHITECTURE.md     this document and its companion
 │   └── flow/                         1-pipeline.md · 2-dev-qa-loop.md · 3-one-turn.md (Appendix G)
 ├── src/
@@ -828,7 +830,7 @@ ARCHITECTURE.md §6 lists the files inside each folder.
 | Adapters | real JSON file, real git in temp repos (with a bare origin), herdr and gh via fake-bin, bash | none | seconds |
 | Contracts | each fake behaves like its real adapter: one abstract test class per port, run against both (`InMemoryBoard`/`JsonFileBoard`, the run store, `FakeSourceControl`/git, `FakeShell`/`BashShell`) | both | seconds |
 | Architecture | the layering rules of §16, by scanning sources | none | ms |
-| End to end | `tests/selftest/selftest.sh`: 55 checks of v1 + new v2 checks (Appendix F) | fake herdr, fake gh | ~1 min |
+| End to end | `tests/selftest/selftest.sh`: the whole pipeline, 64 checks (Appendix F) | fake herdr, fake gh | ~1 min |
 
 ## 18. Build plan
 
@@ -841,8 +843,8 @@ Each phase ends with something that builds and is tested. The finish line is the
 | 2 | Domain: `PlanValidator`, `Waves`, `RunState` and its board mapping, `Names` (slug, branches, agents, `BelongsToTask`), first-line parsing, `Outcome`. | Unit tests cover every rule in §6.3 and §6.8, every wave case, a cycle named in the nudge, `BelongsToTask("api", …)` accepting `team/api` and `team/api-s2` and rejecting `team/api-v2` and `team/api-v2-s1`. |
 | 3 | Adapters: `ConfigSh` (3 layers), `JsonFileBoard` (format byte for byte, §6.2), `FileRunStore` (lock, version, attempts), `BashShell`, `GitSourceControl`, `GitHubCli`, `HerdrRuntime`. | Adapter and contract tests pass. They prove: a hanging command is killed at its limit with its children; base check reports behind, ahead, diverged and no remote against a temp repo with a bare origin; conflict, other merge failure and unfinished merge are told apart; restore undoes a commit and a branch switch; identity check fails without an identity and passes with only `GIT_*` variables; clean leaves `api-v2` alone; two processes can't both lock a task or lose each other's board writes; an existing PR is reused; herdr names carry the prefix, tab labels don't; config.local.sh overrides config.sh and the environment overrides both; a newer state.json is refused. `team board` and `team add` work. |
 | 4 | Agents and Workflow: `FileHandoffAgents`, the stages, `TaskRunner`, `StartChecks`. | Workflow tests with a scripted `IAgentTeam` cover: QA failing twice then passing; a merge conflict; a non-conflict merge failure; review CHANGES then APPROVE; the last review round blocking without a fix; a blocked developer and an answer reaching its next assignment; resume from every stage; start checks stopping (stale base, failing baseline, branch only on remote) with nothing saved and the board at `todo`; an interrupted setup redone; an exception in one subtask blocking only it; two silent turns ending the run as `Failed` with nothing blocked; `--all` skipping a started task and never running one task twice; QA leftovers and commits undone; `.team/` commits nudged; NO_CHANGE going through gate and QA and refused in a merge fix; two loops finishing at once both landing in state.json; a broken plan.json edit blocking without calling the planner; a resumed run keeping the earlier attempt's reports. |
-| 5 | Api and Cli: `TeamApi`, the commands, `ConsoleOperator`, clean, doctor, answer. | **The self-test passes: the 55 v1 checks** (with the fixture changes in Appendix F) **plus the new checks** listed there. |
-| 6 | Docs: README (from Part I, plus "Upgrading from v1" from §21), ARCHITECTURE.md kept current, `team help` and README say `--all` is for independent tasks. | A new reader gets from ARCHITECTURE.md to any behaviour in one step. |
+| 5 | Api and Cli: `TeamApi`, the commands, `ConsoleOperator`, clean, doctor, answer. | **The self-test passes** (Appendix F). |
+| 6 | Docs: README (from Part I), ARCHITECTURE.md kept current, `team help` and README say `--all` is for independent tasks. | A new reader gets from ARCHITECTURE.md to any behaviour in one step. |
 | 7 (optional) | Prove the swap with a second board adapter (GitHub Issues via gh, or a stub). | Only the new adapter folder, one `case` in `Composition.cs` and `config.sh` changed. |
 
 ## 19. Decisions already taken
@@ -852,13 +854,12 @@ Taken on 2026-12-02 with the recommended answers. If the owner changes one, upda
 | Topic | Decision | Why |
 |---|---|---|
 | Architecture | Ports & Adapters in one process, plus one saved `RunState` with an explicit stage (§14). | Every outside system can be replaced or faked, and the flow still reads from top to bottom. *Rejected:* layered, client–server, event-driven and workflow-engine designs ([ARCHITECTURE.md §9](ARCHITECTURE.md#9-why-this-shape)). |
-| Behaviour fixes | The changes in §21 are part of v2.0, not left for after reaching v1's behaviour. | Each one can stall a run, lose work, or send work to another project's agent. Several of them shape the ports (`IShell`, `ISourceControl`, `IAgentRuntime`), so they belong in the first design. |
-| Where v2 lives | At the root of its repository, laid out exactly like the installed `.team/` folder (§15). | What you build is exactly what users install, so the launcher, config.sh and the self-test need no translation. |
-| tasks.json format | Identical to v1's (§6.2), subtasks shown as a copy written by the tool. Local, not committed. | Existing boards and the self-test keep working. Committed, every status change would leave main dirty, and if main only takes PRs the change would reach no one; worktrees would also carry stale copies. A board shared with a team comes from a shared adapter (§20). *Rejected:* tasks.json for task text only, with progress only in `runs/` (breaks the format and about 10 self-test checks). |
+| Where the tool lives | At the root of its repository, laid out exactly like the installed `.team/` folder (§15). | What you build is exactly what users install, so the launcher, config.sh and the self-test need no translation. |
+| tasks.json format | The format of §6.2: tasks written by people, subtasks shown as a copy written by the tool. Local, not committed. | The board shows where every task and subtask stands, and the self-test reads it. Committed, every status change would leave main dirty, and if main only takes PRs the change would reach no one; worktrees would also carry stale copies. A board shared with a team comes from a shared adapter (§20). *Rejected:* tasks.json for task text only, with progress only in `runs/` (the board would no longer show where a task stands, and about 10 self-test checks read it). |
 | Projects | 3 projects (Core, Adapters, Cli) + a test project. | The compiler enforces the layering: Core can't reference Adapters. *Rejected:* one project with folders and an architecture test (fewer files, weaker guarantee). |
 | Test framework | xUnit in the test project only; the tool itself has no packages. | The shipped tool stays free of dependencies and builds offline. The tests cost one online `dotnet restore`. |
 | Settings | Keep `config.sh` (bash), plus `config.local.sh` and the environment (§5.1). Secrets never in config.sh. | Users know config.sh, and bash evaluates it. The layers were settled before any adapter needs a token, so none lands in git, and personal settings (`NOTIFY_CMD`, `NEEDS_YOU_MAX_MIN`) get a home. *Rejected:* `team.json`; the environment only (easy to lose, and nowhere to keep a personal default). |
-| Log wording | Keep v1's wording (§9), so the self-test's greps stay valid. | The self-test greps about 20 exact phrases. |
+| Log wording | Exactly as written in §9. | The self-test greps about 20 exact phrases, so a change of wording is a change of behaviour. |
 | Spec and Feedback | Typed (`Spec = Subtask \| MergeConflict \| IntegrationTestsFailed \| ReviewFix`, `Feedback = TestsFailed \| QaFailed`); the Agents module owns the wording. | The workflow says *what* (a merge conflict on s1), and the wording and file names stay in one module. *Rejected:* the workflow writes the spec markdown (less code, but the handoff protocol leaks into every stage). |
 | `IAgentTeam` | One method per kind of turn. | Obvious and type-safe, and there are only four kinds of turn. *Rejected:* one generic `RunTurnAsync<T>(TurnSpec<T>)`. |
 | When `RunState` is saved | After every change that matters, through `run.UpdateAsync`. | Resume is exact, and `UpdateAsync` also makes parallel changes take turns. *Rejected:* saving only between stages (fewer writes, more redone after a crash). |
@@ -869,20 +870,40 @@ Taken on 2026-12-02 with the recommended answers. If the owner changes one, upda
 | herdr name prefix | `t` + 4 hex chars of SHA-256 of the repository path. | herdr names are unique per server, not per workspace, so two projects' `dev-t1-s1` would be one agent. The prefix is unique per clone, the adapter never takes names apart, and the longest name is 30 of herdr's 32 characters. *Rejected:* the folder name (two clones of one repository collide). |
 | Silent agents | Two silent turns in a row, from two different agents, end the run as `Failed`: exit 1, nothing blocked, board unchanged; running again continues (§7.6.4). | A usage limit or an expired login would otherwise block subtask after subtask, though nothing is wrong with the work. *Rejected:* pausing the run instead. |
 | `SERIAL_TESTS` | Covers only the tool's own test runs. A suite that can't run in parallel also needs `MAX_PARALLEL=1`. | Agents run tests in their own turns, and the tool can't control those. |
-| `team run` without an ID | Exits 1 when any task ended blocked or failed (v1 always exited 0). | A blocked task should fail a script or a CI job, as it already does with an ID. |
-| Resumed run whose branch is gone | Blocked: `branch team/t1 is gone; team clean T1 --reset to start over` (v1 re-ran the whole pipeline on a fresh branch). | v1 reused the plan, saw every subtask as merged, and reviewed an empty diff. Stopping says what happened and how to start over. |
-| Resuming after a review block | Reruns the integration gate and starts review at round 1 (as v1). | Simple and safe; it costs one test run. |
-| `START_TIMEOUT_MS`, `BLOCK_POLL_S` | Documented in config.sh's herdr section. | v1 read them but never documented them. |
+| `team run` without an ID | Exits 1 when any task ended blocked or failed. | A blocked task should fail a script or a CI job, as it already does with an ID. Always exiting 0 would leave a script unable to tell. |
+| Resumed run whose branch is gone | Blocked: `branch team/t1 is gone; team clean T1 --reset to start over`. | Going on would make a fresh branch, reuse the plan, see every subtask as merged, and review an empty diff. Stopping says what happened and how to start over. *Rejected:* re-running the whole pipeline on a fresh branch. |
+| Resuming after a review block | Reruns the integration gate and starts review at round 1. | Simple and safe; it costs one test run. |
+| `START_TIMEOUT_MS`, `BLOCK_POLL_S` | Documented in config.sh's herdr section. | The tool reads them, so a user has to be able to find them. |
 | Claiming a task on a shared board | Deferred to the first shared board adapter (§20). | It changes a port (`ITaskBoard.TryClaimAsync`), and no adapter needs it yet. |
 | The run lock's process id | `lock` holds the OS lock; the process id goes to `lock.pid` next to it (§6.4). | .NET on macOS locks only whole files, and a process holding `lock` keeps every other process from even reading it. *Rejected:* byte-range locks (not supported on macOS); a lock file without an OS lock (stale after a crash). |
 | The board's lock | An OS lock on `tasks.json.lock`, kept out of git like tasks.json (§6.2, §6.6). | Every write replaces tasks.json atomically, so a lock on the file itself would lock the old copy. |
 | `TeamDotnetMajor` outside the launcher | The major version of the SDK that builds it, then 8 (§16). | A machine with only a newer SDK has no net8.0 targeting pack offline, so `dotnet test` and IDEs failed with a hard 8. |
 | A silent streak across parallel loops | Every subtask blocked by a turn of the streak that ended the run is set back to `todo` (§7.6.4). | The first silent agent's loop can finish before the second agent is silent; "nothing blocked" must still hold. |
-| Where the documents live | `docs/` holds GUIDELINES.md, README.md, SPEC.md, ARCHITECTURE.md and flow/. The root keeps what the tool runs or reads there (bin/, src/, roles/, config.sh), tests/, and AGENTS.md: the instructions for working on the tool, which coding agents read from the root. | Every Markdown document is in one folder, and the top of an installed `.team/` shows only the files the tool runs. GitHub shows `docs/README.md` as the repository's front page. A v1 user moves their GUIDELINES.md into docs/ when they upgrade (§21). *Rejected:* keeping GUIDELINES.md at the root, where v1 had it. |
+| Where the documents live | `docs/` holds GUIDELINES.md, README.md, SPEC.md, ARCHITECTURE.md and flow/. The root keeps what the tool runs or reads there (bin/, src/, roles/, config.sh), tests/, and AGENTS.md: the instructions for working on the tool, which coding agents read from the root. | Every Markdown document is in one folder, and the top of an installed `.team/` shows only the files the tool runs. GitHub shows `docs/README.md` as the repository's front page. *Rejected:* keeping GUIDELINES.md at the root. |
 | The launcher's own path | `bin/team` takes its folder's real path (`pwd -P`, Appendix E). | git prints real paths. Under a symlinked folder (macOS's `/var` → `/private/var`, where the default temp folder is), the logical path never matched, so `team` in a worktree ran the worktree's copy with the worktree's board. |
+| `team answer` | Answers are saved in `RunState` and handed over with the next assignment (§4.4, §7.10). | Otherwise the only way back to an agent is editing files, or typing into its tab, which the next assignment knows nothing about. |
+| `team` inside a worktree | Runs the main checkout's copy of the tool, with the main checkout's board (Appendix E). | A worktree's copy is older and reads that branch's board, and `team run` there would create a second worktrees folder. |
+| One process per task | `team run` and `team clean` take the task's lock first (§7.2). | Otherwise nothing stops two runs of one task, and two processes can overwrite each other's board writes. |
+| `--all` and started tasks | Skips a task whose run has started, never runs one task twice, and stops when the problem is the repository's: a stale base, failing tests on the base, agents that can't work (§7.1). | A finished task set back to `todo` by hand would otherwise be picked again forever, and a problem with the repository would block every task in turn. |
+| What `team clean` deletes | Exactly the task's own branches and worktrees, by `Names.BelongsToTask` (§4.5, §6.8). `--reset` warns when `team/<slug>` is still on the remote. | A prefix match (`team/<slug>-*`) would let `team clean api` delete task `api-v2`'s integration branch, with all its merged work. |
+| Doctor's git and secret checks | FAIL without a git identity, or when config.sh sets a `_TOKEN`, `_SECRET` or `_PASSWORD` key; warn when the base is behind its remote or git tracks tasks.json (§4.6). | Without an identity, the first merge fails after all the agents' work; a token in config.sh would be committed. |
+| Earlier attempts | Each new attempt first copies `reports/` and `logs/` to `attempts/<n>/` (§6.4, §7.2). | Round numbers start at 1 again in a new attempt, so the earlier reports would be overwritten. |
+| Start checks | A new run checks the base before the planner: current with its remote, `TEST_CMD` passing, `team/<slug>` not only on the remote. A failed check saves nothing and leaves the task `todo` (§7.3). | Tests that already fail on the base use up every subtask's QA rounds; a stale base builds T2 without T1's merged work; a leftover remote branch rejects the push at the very end. |
+| Time limits for `TEST_CMD` and `SETUP_CMD` | Stopped at their limit with their child processes, and run with `CI=true` and no input. A test timeout counts as a failed round (§13). | A watch mode or one hanging test would freeze the run with no message. |
+| Setup after an interruption | A worktree that isn't recorded as set up is removed and made again, and `SETUP_CMD` runs again (§7.6). | Taking an existing folder as set up would build in a half-set-up worktree. |
+| Plan checks | No dependency cycles, and your edits to plan.json are validated before they're used (§6.3, §7.5). | A cycle would stop the build later with "none ready", and a broken edit would fail far from its cause. |
+| Merges | A merge that fails for a reason other than a conflict blocks the subtask with git's message. A merged subtask's agents are closed and its worktree is removed (§7.6). | Treating every failure as a conflict sends a developer to fix a conflict that doesn't exist. Keeping merged subtasks' agents and worktrees leaves about 14 agent sessions and 6 worktrees for a 5-subtask task until `team clean`. |
+| An unexpected error in one subtask | Blocks only that subtask; its siblings still finish and merge (§7.6). | Waiting for the whole wave together would lose every result in the wave to one exception. |
+| The last review round | `CHANGES` on the last round blocks the run without starting a fix (§7.7). | That fix would reach the branch unreviewed. |
+| An existing PR | An open PR for the branch is reused (§7.8, §12). | A retry after gh had already created the PR would fail with "already exists". |
+| Read-only roles' commits | Undone too, not only their uncommitted changes, and the agent is nudged (§8.4). | A commit the reviewer made just before approving would reach the PR unreviewed. |
+| Developers' branch and `.team/` | A developer must stay on its branch and may not commit under `.team/` unless `ALLOW_TEAM_EDITS=1` (§8.4). | Work committed on another branch is lost at the merge, and a commit to `.team/` (say `TEST_CMD=true` in config.sh) would reach the PR. |
+| `STATUS: NO_CHANGE` | A developer may answer it with a reason; the tests and QA still run. Not allowed in a merge fix (§7.6.3). | Without it, work that was already done blocks the subtask on every rerun, and the "no new commits" nudge invites a junk commit. |
+| Waiting for agents | A prompt is never typed into a busy agent; `NEEDS_YOU_MAX_MIN` can limit how long a run waits for you; every NEEDS YOU alert is also in run.log (§10). | A resumed run would type into agents still working, and one permission prompt could stop an unattended `--all` run forever. |
+| The shipped `.gitignore` | One file at the tool's root, every pattern anchored, listing the local files of §6.6 and re-including `bin/` (§6.6). | It arrives as `.team/.gitignore`, so it must be safe there. `.git/info/exclude` is filled only by `team run` and `team doctor`, so without it a first `team add` leaves tasks.json untracked; and a repository that ignores `bin/` would silently leave out the launcher. *Rejected:* a second `.gitignore` in `src/` (needed only while a bare `bin/` pattern would have hidden the launcher). |
 | Port shapes | ARCHITECTURE.md's sketches, refined in Phase 1: the runtime reports a start as `AgentStart` (with herdr's output for `logs/<agent>.start`) and closes an agent by group and name; `IRunFolder` has `Location` (for messages) and `SetPlanAsideAsync`; `ISourceControl` also answers identity, remote and current branch; the Agents module reports through `IAgentLog`, which the workflow's `RunLog` implements. | Adapters never log and the Agents module never calls the workflow, so each piece of output has to come back through a port or a callback the core owns. |
 
-## 20. Not in v2.0
+## 20. Not built yet
 
 - A server or daemon, a web UI, new agent kinds, new stages. The structure leaves room (a web UI is another frontend calling `TeamApi` and implementing `IOperator`).
 - A shared board (Jira, GitHub Issues). When it comes: edit one comment instead of posting one per save; change status only when it changes; a refused transition is a board-write warning; **claiming** a task needs `ITaskBoard.TryClaimAsync`, the one core change a shared board needs; the token comes from config.local.sh or the environment.
@@ -890,59 +911,11 @@ Taken on 2026-12-02 with the recommended answers. If the owner changes one, upda
 - Recognising known agent messages ("usage limit reached") for a precise `Unavailable(reason)`: the silent-turn rule covers it until then.
 - A port for handoff files (needed only if worktrees ever live outside this machine).
 
-## 21. Changes from v1
-
-Everything a v1 user will notice, in one place, with the reason. Each change is specified where it's marked **[v2]** above. The README's "Upgrading from v1" section is built from this list.
-
-**To upgrade:** replace `.team/`'s `bin/`, `src/`, `roles/dev.md` and `docs/` with v2's (v1's `README.md`, `flow/` and `test/` are now `docs/README.md`, `docs/flow/` and `tests/selftest/`), move your `GUIDELINES.md` over v2's `docs/GUIDELINES.md`, add the new keys from v2's `config.sh` to yours (all have defaults, so this is optional), and if git tracks `.team/tasks.json`, run `git rm --cached .team/tasks.json` once.
-
-### Commands and flags
-
-- **New: `team answer T1 [job] "text"`.** Answers the planner's questions or a blocked job, and the next `team run T1` hands the answer over. *Why:* before, the only way back was editing files, or typing into an agent's tab, which the next assignment knew nothing about.
-- **New: `team run --skip-baseline`.** Skips the test run on main, for a task that fixes failing tests.
-- **`team` inside a worktree** runs the main checkout's copy of the tool, with the main checkout's board. *Why:* v1 used that branch's copy and board, and `team run` there created a second worktrees folder.
-- **One process per task.** A second `team run T1`, or `team clean T1`, is refused while T1 runs. *Why:* nothing stopped two runs of one task, and two processes could overwrite each other's board writes.
-- **`--all`** is for independent tasks. It skips a task whose run has started, never runs one task twice, and stops when the problem is the repository's (a stale main, failing tests on main, agents that can't work). *Why:* a finished task set back to `todo` by hand would otherwise be picked again forever.
-- **`team run` without an ID** exits 1 when a task ended blocked or failed. *Why:* v1 always exited 0, so scripts couldn't tell.
-- **`team clean`** deletes exactly the task's own branches and worktrees. `--reset` warns when `team/<t>` is still on the remote. *Why:* v1 matched by prefix, so `team clean api` deleted task `api-v2`'s integration branch, with all its merged work.
-- **`team doctor`** also warns when main is behind `origin/main` and when git tracks tasks.json. It FAILs when git has no identity for commits, and when config.sh holds a `_TOKEN`, `_SECRET` or `_PASSWORD` key. *Why:* without an identity, the first merge fails after all the agents' work; a token in config.sh would be committed.
-
-### Files and settings
-
-- **tasks.json is local and not committed.** `team add` creates it. If git tracks it, run `git rm --cached .team/tasks.json` once. *Why:* committed, every status change left main dirty, and if main only takes PRs the change reached no one.
-- **`config.local.sh`** (optional, not committed) and then the environment override config.sh. Secrets and personal settings go there.
-- **New keys:** `BOARD`, `RUNTIME`, `CODE_HOST`, `TEST_TIMEOUT_MIN` (20), `SETUP_TIMEOUT_MIN` (30), `SERIAL_TESTS` (0), `ALLOW_TEAM_EDITS` (0), and in the herdr section `NEEDS_YOU_MAX_MIN` (0 = no limit), `START_TIMEOUT_MS` (60000) and `BLOCK_POLL_S` (15).
-- **`runs/<t>/`:** `state.json` replaces v1's `state/` folder and marker files. `attempts/<n>/` keeps earlier attempts' reports and logs. *Why:* a rerun started the round numbers at 1 again and overwrote the earlier reports.
-- **herdr agent names** carry a repository prefix in `herdr agent list` (`t3f2a-dev-t1-s1`). Tabs, alerts and logs keep the short names. *Why:* herdr names are unique per server, so a second project's T1 reused the first project's agents, working in the wrong repository.
-- **`roles/dev.md`** gains `STATUS: NO_CHANGE` and the rule not to change `.team/`. The other role files are unchanged.
-- **`GUIDELINES.md` is now `docs/GUIDELINES.md`**, next to the README and the flow diagrams. *Why:* every document is in one folder, and the top of `.team/` keeps only what the tool runs.
-- **`tasks.json.lock`** sits next to the board (kept out of git). *Why:* it lets two `team` processes write the board without losing each other's changes.
-- **Runs in progress don't carry over.** v2 keeps a run's progress in `runs/<t>/state.json`, not in v1's marker files. Finish a run with v1 before upgrading, or start it over with `team clean <ID> --reset`.
-
-### A run
-
-- **Start checks before the planner.** A new run stops, with nothing saved and the task still `todo`, when main is behind `origin/main`, when `TEST_CMD` fails on main, or when `team/<t>` exists only on the remote. *Why:* tests that already failed on main used up every subtask's QA rounds; a stale main built T2 without T1's merged work; a leftover remote branch rejected the push at the very end.
-- **Time limits.** `TEST_CMD` and `SETUP_CMD` are stopped at their limit, with their child processes, and run with `CI=true` and no input. A test timeout counts as a failed round. *Why:* a watch mode or one hanging test froze the run with no message.
-- **Setup** is redone after a failure or an interruption. *Why:* v1 took an existing folder as set up, and built in a half-set-up worktree.
-- **The plan** may not contain dependency cycles, and your edits to plan.json are checked before they're used. *Why:* a cycle stopped the build later with "none ready", and a broken edit failed far from its cause.
-- **Merges.** A merge that fails for a reason other than a conflict blocks the subtask with git's message. A merged subtask's agents are closed and its worktree is removed. *Why:* v1 sent a developer to fix a conflict that didn't exist, and kept about 14 agent sessions and 6 worktrees for a 5-subtask task until `team clean`.
-- **Errors.** An unexpected error blocks only its own subtask. Agents that produce nothing at all (a usage limit, an expired login) end the run as failed, with nothing blocked. *Why:* one exception lost the results of the whole wave, and a usage limit blocked subtask after subtask.
-- **Resume.** A run whose branch `team/<t>` is gone stops as blocked. *Why:* v1 re-ran everything on a fresh branch and reviewed an empty diff.
-- **Review.** The last round's CHANGES blocks the run without starting a fix. *Why:* that fix would have reached the branch unreviewed.
-- **Publish.** A PR that's already open for the branch is reused. *Why:* a retry after gh had created the PR failed with "already exists".
-
-### Agent turns
-
-- **Read-only roles** (planner, QA, reviewer): their commits are undone too, not only their uncommitted changes, and they're nudged. *Why:* a commit the reviewer made just before approving reached the PR unreviewed.
-- **Developers** must stay on their branch and may not commit under `.team/` (unless `ALLOW_TEAM_EDITS=1`). *Why:* work committed on another branch was lost at the merge, and a commit to `.team/` (say `TEST_CMD=true` in config.sh) would reach the PR.
-- **Developers may answer `STATUS: NO_CHANGE`** with a reason; the tests and QA still run. It isn't allowed in a merge fix. *Why:* work that was already done blocked the subtask on every rerun, and the "no new commits" nudge invited a junk commit.
-- **Waiting.** A prompt is never typed into a busy agent. `NEEDS_YOU_MAX_MIN` can limit how long a run waits for you. Every NEEDS YOU alert is also in run.log. *Why:* a resumed run typed into agents still working, and one permission prompt could stop an unattended `--all` run forever.
-
 ---
 
-# Appendices: the files v2 ships, word for word
+# Appendices: the files the tool ships, word for word
 
-These are the exact contents to put in place in Phase 0. Files marked **(v2)** were changed for v2; the others are v1's, unchanged.
+These are the exact contents to put in place in Phase 0. The shipped files and their appendix change together.
 
 ## Appendix A: Role files
 
@@ -950,7 +923,7 @@ The tool puts the role file at the top of every assignment, so an agent gets its
 
 ### A.1 Planner
 
-`roles/planner.md` (v1, unchanged)
+`roles/planner.md`
 
 ````markdown
 # Role: Planner
@@ -1002,7 +975,7 @@ to plan, still write the file, with a single subtask whose title starts with
 
 ### A.2 Developer
 
-`roles/dev.md` **(v2)**: rule 5 forbids `.team/` edits; the handoff note may start with `STATUS: NO_CHANGE`.
+`roles/dev.md`. Rule 5 forbids `.team/` edits; the handoff note may start with `STATUS: NO_CHANGE`.
 
 ````markdown
 # Role: Developer
@@ -1062,7 +1035,7 @@ Never use `NO_CHANGE` for a merge-conflict assignment.
 
 ### A.3 QA
 
-`roles/qa.md` (v1, unchanged)
+`roles/qa.md`
 
 ````markdown
 # Role: QA (independent tester)
@@ -1118,7 +1091,7 @@ evidence is not a PASS.
 
 ### A.4 Reviewer
 
-`roles/reviewer.md` (v1, unchanged)
+`roles/reviewer.md`
 
 ````markdown
 # Role: Reviewer
@@ -1181,7 +1154,7 @@ Write for a human who will merge this without having watched the work.
 
 ## Appendix B: GUIDELINES.md
 
-`docs/GUIDELINES.md` (v1's `GUIDELINES.md`, moved into docs/; the text is unchanged). A template the user replaces with real rules.
+`docs/GUIDELINES.md`. A template the user replaces with real rules.
 
 ````markdown
 # Team guidelines
@@ -1209,7 +1182,7 @@ rules an agent can check, not values it has to guess at.
 ````
 ## Appendix C: config.sh
 
-`config.sh` **(v2)**: v1's keys plus `BOARD`, `RUNTIME`, `CODE_HOST`, the time limits, `SERIAL_TESTS`, `ALLOW_TEAM_EDITS`, and a herdr section that now documents `START_TIMEOUT_MS` and `BLOCK_POLL_S`. Checked with `bash -n`.
+`config.sh`. Every key of §5.2, with its default. Checked with `bash -n`.
 
 ````bash
 # Team configuration. Plain bash, read by .team/bin/team.
@@ -1267,7 +1240,7 @@ BLOCK_POLL_S=15         # how often a blocked agent is checked again, in seconds
 
 ## Appendix D: tasks.json starter
 
-**Not shipped:** `tasks.json` is the user's local board, created by `team add` (§6.2). This is the example to show in the README (v1's starter board):
+**Not shipped:** `tasks.json` is the user's local board, created by `team add` (§6.2). This is the example to show in the README:
 
 ````json
 {
@@ -1292,7 +1265,7 @@ BLOCK_POLL_S=15         # how often a blocked agent is checked again, in seconds
 
 ## Appendix E: The bin/team launcher
 
-`bin/team` **(v2)**. Changes from v1's launcher: it hands over to the main checkout's copy when started from a worktree (tested: from the main checkout, from a worktree, outside a repository, and with the tool at a repository's root); it builds `src/AgentTeam.Cli/AgentTeam.Cli.csproj` instead of one project folder; its change detection also covers `*.props`; and it takes its own folder's real path (`pwd -P`), because git prints real paths and the worktree check compares the two. The `--path-format=absolute` flag needs git 2.31 or newer. Checked with `bash -n`; the build part is v1's, unchanged in behaviour.
+`bin/team`. It hands over to the main checkout's copy when started from a worktree (tested: from the main checkout, from a worktree, outside a repository, and with the tool at a repository's root); it builds `src/AgentTeam.Cli/AgentTeam.Cli.csproj` into a cache folder, again whenever a `*.cs`, `*.csproj` or `*.props` file changes; and it takes its own folder's real path (`pwd -P`), because git prints real paths and the worktree check compares the two. The `--path-format=absolute` flag needs git 2.31 or newer. Checked with `bash -n`.
 
 ````bash
 #!/usr/bin/env bash
@@ -1343,19 +1316,24 @@ The C# side: `Program` reads `TEAM_DIR` from the environment (`ERROR: TEAM_DIR i
 
 ## Appendix F: The self-test and its fakes
 
-The self-test runs the whole pipeline in a throwaway repository, against a fake herdr whose scripted agents misbehave on purpose (stop early, forget to commit, fail QA, conflict on merge, dirty the tree, hit a permission prompt) and a fake gh. It proves the orchestration logic, not real agents. Below: v1's files word for word (F.1–F.3), then the changes v2 needs (F.4) and the new checks (F.5).
+The self-test runs the whole pipeline in a throwaway repository, against a fake herdr whose scripted agents misbehave on purpose (stop early, forget to commit, fail QA, conflict on merge, dirty the tree, hit a permission prompt) and a fake gh. It proves the orchestration logic, not real agents.
+
+Notes on the fixture:
+- **Start checks.** The script sets `GIT_AUTHOR_*`/`GIT_COMMITTER_*`, which the identity check accepts; `origin` is a local bare repository, so the base check finds main up to date; the baseline test run passes on main, and its leftover `test-output.tmp` is thrown away.
+- **Expected warnings.** The script commits `tasks.json` in its throwaway repository, so `team doctor` and `team run` warn that git tracks it. The checks don't look at warnings.
+- **Agent names.** herdr sees `t3f2a-dev-t1-s1`; the fake herdr strips the repository prefix (`short`) before it picks an agent's scripted behaviour, and keys its files by the full name. Alerts, tab labels and log lines keep the short names (`NEEDS YOU: qa-t1-s2`, `--label dev-t1-s1`).
+- **Closing a tab.** Pane ids are `<tab id>:p1`, so the fake's `tab close` closes the agents whose pane starts with that tab id. If herdr's real `tab close` takes a different argument form, change both the adapter and this case.
+- **The fake gh** records its arguments and prints a PR URL. The tool tries `gh pr create` first and looks up an existing PR only when gh says it "already exists" (§12), so the fake needs nothing else.
 
 ### F.1 tests/selftest/selftest.sh
-
-(v1; apply F.4 and F.5)
 
 ````bash
 #!/usr/bin/env bash
 # Runs the whole pipeline in a throwaway repo against a fake herdr and fake gh.
 # Proves the orchestration logic (waves, loops, gates, merge, PR); it does not
-# prove anything about real agents.   Usage: .team/test/selftest.sh
+# prove anything about real agents.   Usage: tests/selftest/selftest.sh
 set -uo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"; SRC="$(dirname "$HERE")"
+HERE="$(cd "$(dirname "$0")" && pwd)"; SRC="$(cd "$HERE/../.." && pwd)"
 T="${SELFTEST_DIR:-$(mktemp -d)}"; [ -n "${SELFTEST_KEEP:-}" ] || trap 'rm -rf "$T"' EXIT
 export FAKE_STATE="$T/state" PATH="$HERE/fake-bin:$PATH" HERDR_ENV=1 XDG_CACHE_HOME="$T/cache"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
@@ -1366,7 +1344,7 @@ check() { local d="$1"; shift; if "$@" >/dev/null 2>&1; then ok "$d"; else bad "
 git init -q --bare "$T/origin.git"
 git init -q -b main "$T/repo"; cd "$T/repo" || exit 1
 echo readme >README.md; echo base >shared.txt
-mkdir .team; cp -R "$SRC/roles" "$SRC/bin" "$SRC/src" "$SRC/GUIDELINES.md" .team/
+mkdir .team; cp -R "$SRC/roles" "$SRC/bin" "$SRC/src" "$SRC/docs" .team/
 cat >.team/config.sh <<'EOF'
 TEST_CMD='touch test-output.tmp; test ! -f FAIL_GATE'
 PLANNER_ARGS="--model x"; DEV_ARGS=""; MAX_PARALLEL=2; BLOCK_POLL_S=0
@@ -1462,17 +1440,67 @@ check "worktrees removed"                    test ! -d ../repo-worktrees/t1 -a !
 check "herdr workspace closed"               test -s "$FAKE_STATE/closed"
 check "subtask branches deleted, PR branch kept" bash -c "! git rev-parse -q --verify team/t1-s1 && git rev-parse -q --verify team/t1"
 
+echo "7. start checks, locks, worktrees, clean, answer, identity, two repositories"
+$team add "fifth task" "d" >/dev/null                                      # T5 (tasks[4])
+
+# 7a. a stale main stops a new run before the planner, and the task stays todo
+git clone -q -b main "$T/origin.git" "$T/other"                          # -b main: the bare origin's HEAD may name master
+(cd "$T/other" && git commit -q --allow-empty -m elsewhere && git push -q origin main)
+$team run T5 --yes </dev/null >"$T/out8" 2>&1 && bad "a stale main should stop the run"
+check "stale main stops before the planner"     bash -c "grep -q 'behind origin/main' '$T/out8' && ! grep -q 'planning →' '$T/out8'"
+check "a stopped start leaves the task todo"     test "$(st '.tasks[4].status')" = todo
+git pull -q origin main
+
+# 7b. failing tests on main stop a new run before the planner
+: >FAIL_GATE; git add FAIL_GATE; git commit -qm "break main"; git push -q origin main
+$team run T5 --yes </dev/null >"$T/out9" 2>&1 && bad "failing tests on main should stop the run"
+check "failing tests on main stop before the planner" bash -c "grep -q 'TEST_CMD fails on main' '$T/out9' && ! grep -q 'planning →' '$T/out9'"
+git rm -q FAIL_GATE; git commit -qm "fix main"; git push -q origin main
+
+# 7c. team inside a worktree uses the main checkout's tool and board (the worktree's tasks.json only knows T1)
+check "team board inside a worktree shows the main board" bash -c "cd ../repo-worktrees/t2 && .team/bin/team board | grep -q '^T5 '"
+
+# 7d. a second run of the same task is refused while the first one runs
+$team add "sixth task" "d" >/dev/null                                      # T6
+FAKE_PLAN_DELAY=6 $team run T6 </dev/null >"$T/out10" 2>&1 &
+sleep 3
+$team run T6 --yes </dev/null >"$T/out11" 2>&1 && bad "a second run of T6 should be refused"
+check "a second run of one task is refused"      grep -q "T6 is already running in process" "$T/out11"
+wait
+
+# 7e. cleaning T1 leaves a task named T1-V2 alone (exact names, never a prefix)
+git branch team/t1-v2 main; git branch team/t1-v2-s1 main
+git worktree add -q ../repo-worktrees/t1-v2 team/t1-v2
+$team clean T1 >/dev/null 2>&1
+check "clean T1 leaves T1-V2's branches and worktree" bash -c "git rev-parse -q --verify team/t1-v2 && git rev-parse -q --verify team/t1-v2-s1 && test -d ../repo-worktrees/t1-v2"
+
+# 7f. team answer without an open question is refused
+check "answer without an open question is refused" bash -c "! $team answer T1 'x' >'$T/out12' 2>&1 && grep -q 'no open question' '$T/out12'"
+
+# 7g. doctor FAILs without a git identity
+printf '[user]\n\tuseConfigOnly = true\n' >"$T/strict.gitconfig"
+env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+    GIT_CONFIG_GLOBAL="$T/strict.gitconfig" GIT_CONFIG_NOSYSTEM=1 $team doctor >"$T/out13" 2>&1 \
+  && bad "doctor should fail without a git identity"
+check "doctor reports the missing git identity"  grep -q "git has no user.name/user.email" "$T/out13"
+
+# 7h. two repositories on one herdr never share an agent: both T1 planners get different names
+git init -q -b main "$T/repo2"
+( cd "$T/repo2" && mkdir .team && cp -R "$SRC/roles" "$SRC/bin" "$SRC/src" "$SRC/docs" .team/ \
+  && cp "$T/repo/.team/config.sh" .team/ && echo readme >README.md && echo base >shared.txt \
+  && echo '{"tasks":[{"id":"T1","title":"other repo","description":"d","acceptance":["works"],"priority":1,"status":"todo","subtasks":[],"branch":null,"pr":null}]}' >.team/tasks.json \
+  && git add -A && git commit -qm init && .team/bin/team run T1 </dev/null >"$T/out14" 2>&1 )
+check "two repositories get different herdr names" test "$(grep -oE '^t[0-9a-f]{4}-plan-t1 ' "$FAKE_STATE/starts" | sort -u | wc -l | tr -d ' ')" = 2
+
 if [ $fail -ne 0 ]; then echo; echo "---- run output ----"; cat "$T"/out*; echo "SELFTEST FAILED"; exit 1; fi
 echo "SELFTEST PASSED"
 ````
 
 ### F.2 tests/selftest/fake-bin/herdr
 
-(v1; apply F.4)
-
 ````bash
 #!/usr/bin/env bash
-# Fake herdr for .team/test/selftest.sh. Implements just the CLI surface the
+# Fake herdr for tests/selftest/selftest.sh. Implements just the CLI surface the
 # orchestrator uses, and plays scripted agents that misbehave on purpose
 # (stop early, forget to commit, fail QA, conflict on merge, dirty the tree).
 set -u
@@ -1487,6 +1515,7 @@ status_json() { local k=agent_status; [ -z "${FAKE_NO_STATUS_FIELD:-}" ] || k=li
 times() { local f="$S/calls/$(echo "$1" | tr '/' '_')"; local n=$(( $(cat "$f" 2>/dev/null || echo 0) + 1 )); echo "$n" >"$f"; echo "$n"; }
 
 cmd="${1:-} ${2:-}"; shift 2 2>/dev/null
+short() { printf '%s' "${1#t[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-}"; }   # herdr names carry a repository prefix
 case "$cmd" in
 "workspace create")
   n=$(next ws); echo "$(opt --cwd "$@")" >"$S/panes/w$n:p1"
@@ -1498,6 +1527,12 @@ case "$cmd" in
   n=$(next tab); id="$ws:t$n:p1"; echo "$(opt --cwd "$@")" >"$S/panes/$id"
   echo "{\"result\":{\"tab\":{\"tab_id\":\"$ws:t$n\"},\"root_pane\":{\"pane_id\":\"$id\"}}}" ;;
 "workspace close") echo "$1" >>"$S/closed" ;;
+"tab close")
+  echo "$1" >>"$S/closed-tabs"
+  for f in "$S"/agents/*.pane; do
+    [ -e "$f" ] || continue
+    case "$(cat "$f")" in "$1":*) a="${f%.pane}"; rm -f "$a" "$f" "$a.block" ;; esac
+  done ;;
 "pane split")
   [ -f "$S/panes/$1" ] || err pane_not_found
   id="${1%%:*}:p$(( $(next pane) + 1 ))"; echo "$(opt --cwd "$@")" >"$S/panes/$id"
@@ -1509,7 +1544,8 @@ case "$cmd" in
   [ -f "$S/panes/$pane" ] || err pane_not_found
   [ -f "$S/panes/$pane.busy" ] && err agent_pane_busy
   : >"$S/panes/$pane.busy"; cat "$S/panes/$pane" >"$S/agents/$name"; echo "$*" >>"$S/starts"
-  case "$name" in qa-*-s2) : >"$S/agents/$name.block" ;; esac     # this one hits a permission prompt once
+  echo "$pane" >"$S/agents/$name.pane"
+  case "$(short "$name")" in qa-*-s2) : >"$S/agents/$name.block" ;; esac     # this one hits a permission prompt once
   status_json "$name" idle ;;
 "agent list") echo '{"result":{"agents":[]}}' ;;
 "agent get")  [ -f "$S/agents/$1" ] || err agent_not_found; status_json "$1" idle ;;
@@ -1522,9 +1558,10 @@ case "$cmd" in
   [ -f "$f" ] || err "assignment_missing_$f"
   base=$(basename "$f" -task.md); n=$(times "$name-$base"); io=.team/io
   note() { printf 'STATUS: DONE\n\n## What changed\n- %s\n' "$1" >"$io/$base.md"; }
-  case "$name" in
+  case "$(short "$name")" in
   doctor-*) echo OK >"$io/${base}.txt" ;;
   plan-*)
+    sleep "${FAKE_PLAN_DELAY:-0}"
     grep -q '^# Role: Planner' "$f" || err role_missing
     if [ "$n" = 1 ]; then echo "scribble" >>README.md      # stops early, and dirties a tracked file
     else cat >"$io/plan.json" <<'EOF'
@@ -1574,8 +1611,6 @@ esac
 
 ### F.3 tests/selftest/fake-bin/gh
 
-(v1, unchanged)
-
 ````bash
 #!/usr/bin/env bash
 # Fake gh for the self-test: records the call and prints a PR URL.
@@ -1585,92 +1620,9 @@ printf '%s\n' "$@" >"${FAKE_STATE:?}/gh.args"
 echo "https://github.com/example/repo/pull/1"
 ````
 
-### F.4 Changes the v2 self-test needs
-
-The 55 checks above stay exactly as they are. Only the fixtures change:
-
-1. **Location.** The script lives at `tests/selftest/selftest.sh`, so the tool's root is two levels up: replace `SRC="$(dirname "$HERE")"` with `SRC="$(cd "$HERE/../.." && pwd)"`. In the `cp -R "$SRC/roles" "$SRC/bin" "$SRC/src" "$SRC/GUIDELINES.md" .team/` line, replace `"$SRC/GUIDELINES.md"` with `"$SRC/docs"`: v2 keeps GUIDELINES.md in docs/.
-2. **Fake herdr: the repository prefix.** herdr now sees `t3f2a-dev-t1-s1` instead of `dev-t1-s1`. The fake chooses each agent's scripted behaviour from its name, so strip the prefix before choosing. Add after the `cmd=…; shift 2` line:
-   ```bash
-   short() { printf '%s' "${1#t[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-}"; }
-   ```
-   and use it in the two `case` statements that dispatch on the name: in `agent start`, `case "$(short "$name")" in qa-*-s2) …`; in `agent prompt`, `case "$(short "$name")" in`. Files keyed by the full name stay as they are.
-3. **Fake herdr: closing one tab.** v2 closes a merged subtask's agents (`herdr tab close <tab id>`). In `agent start`, also record the agent's pane: `echo "$pane" >"$S/agents/$name.pane"`. Add a case:
-   ```bash
-   "tab close")
-     echo "$1" >>"$S/closed-tabs"
-     for f in "$S"/agents/*.pane; do
-       [ -e "$f" ] || continue
-       case "$(cat "$f")" in "$1":*) a="${f%.pane}"; rm -f "$a" "$f" "$a.block" ;; esac
-     done ;;
-   ```
-   (Pane ids are `<tab id>:p1`, so an agent belongs to the tab whose id prefixes its pane.) If herdr's real `tab close` takes a different argument form, change both the adapter and this case.
-4. **Fake herdr: a slow planner,** for the lock check below. At the start of the `plan-*)` branch: `sleep "${FAKE_PLAN_DELAY:-0}"`.
-5. **The fake gh stays unchanged.** v2 tries `gh pr create` first and looks up an existing PR only when gh says it "already exists".
-6. **Expected, not a failure:** the self-test commits `tasks.json` in its throwaway repository, so `team doctor` and `team run` warn that git tracks it. The checks don't look at warnings.
-7. **Why the rest still passes:** the selftest sets `GIT_AUTHOR_*`/`GIT_COMMITTER_*`, which the identity check accepts; `origin` is a local bare repository, so the base check finds main up to date; the baseline test run passes on main and its leftover `test-output.tmp` is thrown away; agent names in alerts, tab labels and log lines stay short (`NEEDS YOU: qa-t1-s2`, `--label dev-t1-s1`); the reports keep their flat names in `runs/t1/reports/`; `panes/task.cur` is still written.
-
-### F.5 New checks for v2
-
-Add before the final summary. Each proves one v2 fix end to end; adjust paths if your fixture differs.
-
-```bash
-echo "7. v2: start checks, locks, worktrees, clean, answer, identity, two repositories"
-$team add "fifth task" "d" >/dev/null                                      # T5 (tasks[4])
-
-# 7a. a stale main stops a new run before the planner, and the task stays todo
-git clone -q -b main "$T/origin.git" "$T/other"                          # -b main: the bare origin's HEAD may name master
-(cd "$T/other" && git commit -q --allow-empty -m elsewhere && git push -q origin main)
-$team run T5 --yes </dev/null >"$T/out8" 2>&1 && bad "a stale main should stop the run"
-check "stale main stops before the planner"     bash -c "grep -q 'behind origin/main' '$T/out8' && ! grep -q 'planning →' '$T/out8'"
-check "a stopped start leaves the task todo"     test "$(st '.tasks[4].status')" = todo
-git pull -q origin main
-
-# 7b. failing tests on main stop a new run before the planner
-: >FAIL_GATE; git add FAIL_GATE; git commit -qm "break main"; git push -q origin main
-$team run T5 --yes </dev/null >"$T/out9" 2>&1 && bad "failing tests on main should stop the run"
-check "failing tests on main stop before the planner" bash -c "grep -q 'TEST_CMD fails on main' '$T/out9' && ! grep -q 'planning →' '$T/out9'"
-git rm -q FAIL_GATE; git commit -qm "fix main"; git push -q origin main
-
-# 7c. team inside a worktree uses the main checkout's tool and board (the worktree's tasks.json only knows T1)
-check "team board inside a worktree shows the main board" bash -c "cd ../repo-worktrees/t2 && .team/bin/team board | grep -q '^T5 '"
-
-# 7d. a second run of the same task is refused while the first one runs
-$team add "sixth task" "d" >/dev/null                                      # T6
-FAKE_PLAN_DELAY=6 $team run T6 </dev/null >"$T/out10" 2>&1 &
-sleep 3
-$team run T6 --yes </dev/null >"$T/out11" 2>&1 && bad "a second run of T6 should be refused"
-check "a second run of one task is refused"      grep -q "T6 is already running in process" "$T/out11"
-wait
-
-# 7e. cleaning T1 leaves a task named T1-V2 alone (v1 deleted it by prefix)
-git branch team/t1-v2 main; git branch team/t1-v2-s1 main
-git worktree add -q ../repo-worktrees/t1-v2 team/t1-v2
-$team clean T1 >/dev/null 2>&1
-check "clean T1 leaves T1-V2's branches and worktree" bash -c "git rev-parse -q --verify team/t1-v2 && git rev-parse -q --verify team/t1-v2-s1 && test -d ../repo-worktrees/t1-v2"
-
-# 7f. team answer without an open question is refused
-check "answer without an open question is refused" bash -c "! $team answer T1 'x' >'$T/out12' 2>&1 && grep -q 'no open question' '$T/out12'"
-
-# 7g. doctor FAILs without a git identity
-printf '[user]\n\tuseConfigOnly = true\n' >"$T/strict.gitconfig"
-env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
-    GIT_CONFIG_GLOBAL="$T/strict.gitconfig" GIT_CONFIG_NOSYSTEM=1 $team doctor >"$T/out13" 2>&1 \
-  && bad "doctor should fail without a git identity"
-check "doctor reports the missing git identity"  grep -q "git has no user.name/user.email" "$T/out13"
-
-# 7h. two repositories on one herdr never share an agent: both T1 planners get different names
-git init -q -b main "$T/repo2"
-( cd "$T/repo2" && mkdir .team && cp -R "$SRC/roles" "$SRC/bin" "$SRC/src" "$SRC/docs" .team/ \
-  && cp "$T/repo/.team/config.sh" .team/ && echo readme >README.md && echo base >shared.txt \
-  && echo '{"tasks":[{"id":"T1","title":"other repo","description":"d","acceptance":["works"],"priority":1,"status":"todo","subtasks":[],"branch":null,"pr":null}]}' >.team/tasks.json \
-  && git add -A && git commit -qm init && .team/bin/team run T1 </dev/null >"$T/out14" 2>&1 )
-check "two repositories get different herdr names" test "$(grep -oE '^t[0-9a-f]{4}-plan-t1 ' "$FAKE_STATE/starts" | sort -u | wc -l | tr -d ' ')" = 2
-```
-
 ## Appendix G: Flow diagrams for docs/flow/
 
-v1's user-facing diagrams, still true at this level of detail (they don't show the v2 start checks). ARCHITECTURE.md §5 has the detailed v2 flows.
+The user-facing diagrams. They leave out details such as the start checks; ARCHITECTURE.md §5 has the detailed flows.
 
 ### docs/flow/1-pipeline.md
 
