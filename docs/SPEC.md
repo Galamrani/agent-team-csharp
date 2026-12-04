@@ -267,7 +267,7 @@ Defaults apply when a key is unset. Numbers that don't parse fall back to the de
     tasks.json              the local board (NOT committed)
     roles/                  role files (committed)
     src/ tests/             the program and its tests
-    docs/                   GUIDELINES.md (the team's rules, committed), README, this spec, ARCHITECTURE.md, flow diagrams
+    docs/                   GUIDELINES.md (the team's rules, committed), README, HOW-TO-USE, this spec, ARCHITECTURE.md, flow diagrams
     AGENTS.md               how to work on the tool itself
     io/                     handoff files of the main checkout (doctor only; NOT committed)
     runs/<slug>/            one folder per task's run (NOT committed)
@@ -794,6 +794,10 @@ The tool's repository root **is** the folder users copy into their repository as
 ├── docs/
 │   ├── GUIDELINES.md                 the rules every agent reads (Appendix B)
 │   ├── README.md                     for users: Part I of this document
+│   ├── HOW-TO-USE.md                 for users: one page with setup, every command of §4 with a one-line
+│   │                                 description, a task from start to finish (§7), what to do when the tool
+│   │                                 needs you, the task statuses (§6.2), where files are (§6.1), the common
+│   │                                 settings (§5.2), and the build and test commands for working on the tool
 │   ├── SPEC.md · ARCHITECTURE.md     this document and its companion
 │   └── flow/                         1-pipeline.md · 2-dev-qa-loop.md · 3-one-turn.md (Appendix G)
 ├── src/

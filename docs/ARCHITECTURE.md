@@ -1385,7 +1385,8 @@ agent-team-csharp/                    this folder = exactly what a user copies i
 ├── tasks.json                        your local board (SPEC §6.2); not committed, made by `team add`
 ├── roles/                            planner.md · dev.md · qa.md · reviewer.md (§3.5)
 ├── AGENTS.md                         how to work on the tool: where things are, build and test, rules
-├── docs/                             GUIDELINES.md (the rules template) · README.md (for users) · SPEC.md ·
+├── docs/                             GUIDELINES.md (the rules template) · README.md (for users) ·
+│                                     HOW-TO-USE.md (the one-page command guide) · SPEC.md ·
 │                                     ARCHITECTURE.md · flow/*.md (the user-facing diagrams)
 ├── src/
 │   ├── AgentTeam.Core/               references nothing
