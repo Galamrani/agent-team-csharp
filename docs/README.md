@@ -6,7 +6,7 @@ opens a pull request for you to merge.
 
 The repository is the tool. Copy it into a repository as `.team/` (see [Install](#what-the-user-needs-and-how-they-install-it)).
 
-- **Commands:** `.team/bin/team help`.
+- **How to use it:** [HOW-TO-USE.md](HOW-TO-USE.md) (every command, in one page). In a terminal: `.team/bin/team help`.
 - **How a run flows:** [flow/](flow/) ([pipeline](flow/1-pipeline.md), [dev ⇄ QA loop](flow/2-dev-qa-loop.md), [one turn](flow/3-one-turn.md)).
 - **How it's built:** [ARCHITECTURE.md](ARCHITECTURE.md) (structure) and [SPEC.md](SPEC.md) (every behaviour, file format and message).
 
